@@ -1,3 +1,5 @@
+import { BookOpen, CalendarDays, CircleX, RotateCcw } from '@lucide/vue'
+
 import type { TrainingMasteryLevel } from '@/generated/practice-resource-values'
 import type { PracticeResultQuestionStatus, SubjectiveSelfGradeRating } from '@/types'
 
@@ -42,3 +44,11 @@ export const TRAINING_MASTERY_BADGE_CLASSES: Record<TrainingMasteryLevel, string
   familiar: 'bg-primary/10 text-primary dark:bg-primary/15',
   mastered: 'bg-success/10 text-success dark:bg-success/15',
 }
+
+/** 首页概览与评价详情共用的指标顺序和展示名称。 */
+export const SUBJECT_PRACTICE_STATS = [
+  { key: 'todayAnswered', label: '今日练习', icon: BookOpen },
+  { key: 'unresolvedMistakes', label: '今日待纠错', icon: RotateCcw },
+  { key: 'weeklyAnswered', label: '7日练习', icon: CalendarDays },
+  { key: 'weeklyMistakes', label: '7日错题', icon: CircleX },
+] as const

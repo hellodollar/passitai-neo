@@ -3,9 +3,7 @@ import {
   AlertTriangle,
   BookOpen,
   CircleCheck,
-  CircleX,
   ClipboardCheck,
-  Crosshair,
   FileClock,
   Gauge,
   Layers,
@@ -30,7 +28,7 @@ import {
   generateAiEnhancePaper,
 } from '@/api/subject-profile'
 import BasePopup from '@/components/common/BasePopup.vue'
-import { TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
+import { SUBJECT_PRACTICE_STATS, TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
 import { questionTypeLabels } from '@/generated/domain-values'
 import {
   trainingMasteryLabels,
@@ -55,6 +53,7 @@ const props = withDefaults(
     subjectCode: string
     subjectName?: string
     profile?: UserSubjectProfile | null
+    todayAnswered?: number | null
     weeklyAnswered?: number | null
     initialEvaluation?: UserSubjectEvaluation | null
     initialTab?: 'detail' | 'history'
@@ -62,6 +61,7 @@ const props = withDefaults(
   {
     subjectName: '',
     profile: null,
+    todayAnswered: null,
     weeklyAnswered: null,
     initialEvaluation: null,
     initialTab: 'detail',
@@ -122,34 +122,17 @@ const sortedRecommendations = computed(() => {
 const evidence = computed(() => activeEvaluation.value?.evidenceSnapshot)
 
 const summaryStats = computed(() => {
-  const snapshot = evidence.value
-  const accuracy =
-    snapshot && snapshot.objectiveAnswered > 0
-      ? `${Math.round((snapshot.objectiveCorrect / snapshot.objectiveAnswered) * 100)}%`
-      : '—'
-  return [
-    {
-      label: '7日练习',
-      icon: BookOpen,
-      value: props.weeklyAnswered !== null ? String(props.weeklyAnswered) : '—',
-    },
-    // 接口暂未下发7日错题量，先以中性占位符展示
-    {
-      label: '7日错题',
-      icon: CircleX,
-      value: '—',
-    },
-    {
-      label: '待纠错',
-      icon: RotateCcw,
-      value: snapshot ? String(snapshot.unresolvedMistakes) : '—',
-    },
-    {
-      label: '正确率',
-      icon: Crosshair,
-      value: accuracy,
-    },
-  ]
+  const values = {
+    todayAnswered: props.todayAnswered,
+    unresolvedMistakes:
+      props.profile?.unresolvedMistakes ?? evidence.value?.unresolvedMistakes ?? null,
+    weeklyAnswered: props.weeklyAnswered,
+    weeklyMistakes: null,
+  }
+  return SUBJECT_PRACTICE_STATS.map((stat) => ({
+    ...stat,
+    value: values[stat.key] === null ? '—' : String(values[stat.key]),
+  }))
 })
 
 const memoryNeedsReview = computed(() => {

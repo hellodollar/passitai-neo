@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { BookOpen, CalendarDays, ChevronRight, Layers, ListChecks, Sparkles } from '@lucide/vue'
+import { ChevronRight, Sparkles } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { fetchPracticeRecords } from '@/api/practice'
 import { fetchSubjectProfile } from '@/api/subject-profile'
 import SubjectEvaluationPopup from '@/components/subject-profile/SubjectEvaluationPopup.vue'
+import { SUBJECT_PRACTICE_STATS } from '@/constants/practice'
 import { useAuthStore } from '@/stores/auth'
 import type {
   GeneratedAiEnhancePaper,
@@ -14,11 +15,7 @@ import type {
   UserSubjectProfile,
 } from '@/types'
 import { formatShanghaiDate } from '@/utils/date'
-import {
-  formatProfileScore,
-  summarizeRecentPracticeVolume,
-  summarizeResourceTotals,
-} from '@/utils/practice/home-stats'
+import { formatProfileScore, summarizeRecentPracticeVolume } from '@/utils/practice/home-stats'
 
 const props = withDefaults(
   defineProps<{
@@ -57,7 +54,19 @@ const popupInitialEvaluation = ref<UserSubjectEvaluation | null>(null)
 const MAX_RECORDS_PAGES = 5
 const RECORDS_PAGE_LIMIT = 50
 
-const resourceTotals = computed(() => summarizeResourceTotals(props.resources))
+const summaryStats = computed(() => {
+  const values = {
+    todayAnswered: recentVolume.value?.todayAnswered ?? null,
+    unresolvedMistakes: profile.value?.unresolvedMistakes ?? null,
+    weeklyAnswered: recentVolume.value?.weeklyAnswered ?? null,
+    // 现有接口没有近 7 日的实际错答题数，不从总题数减正确数推算。
+    weeklyMistakes: null,
+  }
+  return SUBJECT_PRACTICE_STATS.map((stat) => ({
+    ...stat,
+    value: values[stat.key] === null ? '—' : String(values[stat.key]),
+  }))
+})
 
 async function loadRecentVolume(subjectCode: string, signal: AbortSignal) {
   const collected: PracticeSubmissionSummary[] = []
@@ -215,61 +224,23 @@ watch(
         </button>
       </div>
 
-      <!-- 2×2 块状统计：题集 / 题量 / 今日练习 / 月累计 -->
+      <!-- 2×2 统计：今日练习 / 今日待纠错 / 7日练习 / 7日错题 -->
       <div class="mt-2 grid grid-cols-2 gap-1.5">
         <div
+          v-for="stat in summaryStats"
+          :key="stat.label"
           class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg bg-base-200/65 px-2.5 py-2 dark:bg-base-300/45"
         >
           <span
             class="flex min-w-0 items-center gap-1 text-[11px] leading-snug text-base-content/55"
-            ><Layers :size="12" class="text-base-content/40" aria-hidden="true" />题集</span
           >
-          <span
-            class="shrink-0 text-base font-semibold leading-none tabular-nums text-base-content"
-          >
-            {{ resourceTotals.paperCount }}
+            <component :is="stat.icon" :size="12" class="text-base-content/40" aria-hidden="true" />
+            {{ stat.label }}
           </span>
-        </div>
-
-        <div
-          class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg bg-base-200/65 px-2.5 py-2 dark:bg-base-300/45"
-        >
-          <span
-            class="flex min-w-0 items-center gap-1 text-[11px] leading-snug text-base-content/55"
-            ><ListChecks :size="12" class="text-base-content/40" aria-hidden="true" />题量</span
-          >
           <span
             class="shrink-0 text-base font-semibold leading-none tabular-nums text-base-content"
           >
-            {{ resourceTotals.questionCount }}
-          </span>
-        </div>
-
-        <div
-          class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg bg-base-200/65 px-2.5 py-2 dark:bg-base-300/45"
-        >
-          <span
-            class="flex min-w-0 items-center gap-1 text-[11px] leading-snug text-base-content/55"
-            ><BookOpen :size="12" class="text-base-content/40" aria-hidden="true" />今日练习</span
-          >
-          <span
-            class="shrink-0 text-base font-semibold leading-none tabular-nums text-base-content"
-          >
-            {{ recentVolume !== null ? recentVolume.todayAnswered : '—' }}
-          </span>
-        </div>
-
-        <div
-          class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg bg-base-200/65 px-2.5 py-2 dark:bg-base-300/45"
-        >
-          <span
-            class="flex min-w-0 items-center gap-1 text-[11px] leading-snug text-base-content/55"
-            ><CalendarDays :size="12" class="text-base-content/40" aria-hidden="true" />月累计</span
-          >
-          <span
-            class="shrink-0 text-base font-semibold leading-none tabular-nums text-base-content"
-          >
-            {{ recentVolume !== null ? recentVolume.monthlyAnswered : '—' }}
+            {{ stat.value }}
           </span>
         </div>
       </div>
@@ -280,6 +251,7 @@ watch(
       :subject-code="subjectCode"
       :subject-name="subjectName || profile?.subjectName"
       :profile="profile"
+      :today-answered="recentVolume?.todayAnswered ?? null"
       :weekly-answered="recentVolume?.weeklyAnswered ?? null"
       :initial-evaluation="popupInitialEvaluation"
       initial-tab="detail"
