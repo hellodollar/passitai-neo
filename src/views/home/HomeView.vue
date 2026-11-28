@@ -237,7 +237,7 @@ watch(
     class="min-h-dvh overflow-x-hidden bg-base-200/80 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-primary)_7%,transparent)_0%,transparent_14rem)] dark:bg-base-100 dark:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-primary)_10%,transparent)_0%,transparent_14rem)]"
   >
     <PageContainer>
-      <section class="flex w-full min-w-0 max-w-full flex-col gap-3.5">
+      <section class="flex w-full min-w-0 max-w-full flex-col gap-3">
         <h1 class="sr-only">练习首页</h1>
         <header class="relative z-10 flex min-h-9 shrink-0 items-center">
           <LogoPassitai role="img" aria-label="Passitai" class="h-7 w-auto text-base-content" />
@@ -302,7 +302,7 @@ watch(
             @edit-exam-plan="examPlanPopupOpen = true"
           />
 
-          <div class="space-y-2.5">
+          <div class="space-y-3">
             <div class="flex items-center justify-between gap-3 px-0.5">
               <div class="flex items-baseline gap-1.5">
                 <h2 class="text-[15px] font-semibold leading-tight tracking-tight">练习科目</h2>

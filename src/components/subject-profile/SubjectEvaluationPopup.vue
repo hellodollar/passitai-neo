@@ -1,23 +1,20 @@
 <script setup lang="ts">
+import type { LucideIcon } from '@lucide/vue'
 import {
   AlertTriangle,
-  BookOpen,
-  CircleCheck,
-  ClipboardCheck,
-  FileClock,
-  Gauge,
-  Layers,
-  ListChecks,
-  RotateCcw,
-  ScanSearch,
-  Target,
-  TrendingUp,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   Clock,
+  Gauge,
   History,
+  Layers,
+  ListChecks,
   RefreshCw,
+  RotateCcw,
+  ScanSearch,
   Sparkles,
+  TrendingUp,
   X,
 } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -28,7 +25,11 @@ import {
   generateAiEnhancePaper,
 } from '@/api/subject-profile'
 import BasePopup from '@/components/common/BasePopup.vue'
-import { SUBJECT_PRACTICE_STATS, TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
+import {
+  PRACTICE_RESOURCE_ICONS,
+  SUBJECT_PRACTICE_STATS,
+  TRAINING_MASTERY_BADGE_CLASSES,
+} from '@/constants/practice'
 import { questionTypeLabels } from '@/generated/domain-values'
 import {
   trainingMasteryLabels,
@@ -96,13 +97,28 @@ const HISTORY_LIMIT = 10
 const TRAINING_ABILITY_SLOTS: ReadonlyArray<{
   key: PracticeResourceType
   label: string
-  icon: typeof BookOpen
+  icon: LucideIcon
   tone: string
 }> = [
-  { key: 'baseline', label: '基础', icon: BookOpen, tone: 'text-primary/70' },
-  { key: 'pastExams', label: '真题', icon: FileClock, tone: 'text-secondary/70' },
-  { key: 'mockExams', label: '模拟', icon: ClipboardCheck, tone: 'text-info/70' },
-  { key: 'aiEnhance', label: '补强', icon: ScanSearch, tone: 'text-ai/70' },
+  {
+    key: 'baseline',
+    label: '基础',
+    icon: PRACTICE_RESOURCE_ICONS.baseline,
+    tone: 'text-primary/75',
+  },
+  {
+    key: 'pastExams',
+    label: '真题',
+    icon: PRACTICE_RESOURCE_ICONS.pastExams,
+    tone: 'text-info/75',
+  },
+  {
+    key: 'mockExams',
+    label: '模拟',
+    icon: PRACTICE_RESOURCE_ICONS.mockExams,
+    tone: 'text-accent/75',
+  },
+  { key: 'aiEnhance', label: '补强', icon: PRACTICE_RESOURCE_ICONS.aiEnhance, tone: 'text-ai/75' },
 ]
 
 const canClose = computed(() => !evaluating.value && generatingIndex.value === null)
@@ -129,10 +145,14 @@ const summaryStats = computed(() => {
     weeklyAnswered: props.weeklyAnswered,
     weeklyMistakes: null,
   }
-  return SUBJECT_PRACTICE_STATS.map((stat) => ({
-    ...stat,
-    value: values[stat.key] === null ? '—' : String(values[stat.key]),
-  }))
+  return SUBJECT_PRACTICE_STATS.map((stat) => {
+    const raw = values[stat.key]
+    return {
+      ...stat,
+      isEmpty: raw === null,
+      value: raw === null ? '—' : String(raw),
+    }
+  })
 })
 
 const memoryNeedsReview = computed(() => {
@@ -148,7 +168,7 @@ const trainingAbilityItems = computed(() => {
     key: string
     label: string
     level: TrainingMasteryLevel
-    icon: typeof BookOpen
+    icon: LucideIcon
     tone: string
   }> = []
 
@@ -166,7 +186,7 @@ const trainingAbilityItems = computed(() => {
       key: 'paperStructure',
       label: '题型',
       icon: Layers,
-      tone: 'text-accent/70',
+      tone: 'text-secondary/75',
       level: scoreToMasteryLevel(qs.paperStructure),
     })
   }
@@ -206,9 +226,9 @@ function formatCompactTime(iso: string) {
 }
 
 function severityIconClass(severity: EvaluationGapSeverity) {
-  if (severity === 'high') return 'bg-primary/10 text-primary'
-  if (severity === 'medium') return 'bg-info/10 text-info'
-  return 'bg-base-200/65 text-base-content/55 dark:bg-base-300/45'
+  if (severity === 'high') return 'text-primary/75'
+  if (severity === 'medium') return 'text-info/75'
+  return 'text-base-content/55'
 }
 
 function getPointWrongCount(pointKey: string) {
@@ -473,7 +493,7 @@ onBeforeUnmount(cancelPendingRequests)
 
     <template #body>
       <div
-        class="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-base-200/70 px-4 py-3 dark:bg-base-100"
+        class="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-base-200/80 px-4 py-3.5 dark:bg-base-100"
       >
         <!-- 诊断详情 -->
         <template v-if="activeTab === 'detail'">
@@ -483,7 +503,7 @@ onBeforeUnmount(cancelPendingRequests)
             role="status"
           >
             <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-            <p class="text-xs text-base-content/55">加载中…</p>
+            <p class="text-xs font-medium text-base-content/55">加载中…</p>
           </div>
 
           <div
@@ -509,72 +529,79 @@ onBeforeUnmount(cancelPendingRequests)
             <p class="text-xs text-base-content/55">开始评估，了解当前水平</p>
           </div>
 
-          <div v-else class="space-y-2.5">
-            <!-- 第一层：分数使用品牌色强调；掌握度含义仍由下方等级标签表达。 -->
+          <div v-else class="space-y-3">
+            <!-- 第一层：分数与 2×2 指标与首页 SubjectProfileCard 保持像素级同构 -->
             <section
-              class="overflow-hidden rounded-2xl bg-base-100 p-3 dark:bg-base-200"
+              class="overflow-hidden rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
               aria-label="PassIt 综合评分"
             >
               <div
-                class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl bg-primary/5 px-3 py-2.5 dark:bg-primary/10"
+                class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl bg-primary/[0.06] px-3.5 py-2.5 dark:bg-primary/10"
               >
-                <div class="flex items-center gap-1.5">
-                  <Sparkles :size="14" class="text-primary" aria-hidden="true" />
+                <div class="flex min-h-9 items-center gap-1.5">
+                  <Sparkles :size="15" class="text-primary" aria-hidden="true" />
                   <span class="text-sm font-semibold tracking-tight text-primary">PassIt</span>
                   <span
                     class="ml-1 bg-linear-to-br from-primary to-ai bg-clip-text text-4xl font-semibold leading-none tracking-tighter text-transparent tabular-nums"
                   >
                     {{ formatProfileScore(activeEvaluation.estimatedScore) }}
                   </span>
-                  <span class="self-end pb-0.5 text-xs text-base-content/55">分</span>
+                  <span class="self-end pb-0.5 text-xs font-medium text-base-content/55">分</span>
                 </div>
                 <span
-                  class="inline-flex items-center gap-1 text-[11px] tabular-nums text-base-content/55"
+                  class="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-base-content/55"
                 >
                   <Clock :size="12" aria-hidden="true" />
                   {{ formatCompactTime(activeEvaluation.createdAt) }}
                 </span>
               </div>
-              <div class="mt-2 grid grid-cols-2 gap-1.5">
+
+              <div class="mt-2.5 grid grid-cols-2 gap-2">
                 <div
                   v-for="stat in summaryStats"
                   :key="stat.label"
-                  class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg bg-base-200/65 px-2.5 py-2 dark:bg-base-300/45"
+                  class="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-base-200/65 px-3 py-2.5 dark:bg-base-300/45"
                 >
                   <span
-                    class="flex min-w-0 items-center gap-1 text-[11px] leading-snug text-base-content/55"
+                    class="flex min-w-0 items-center gap-1.5 text-xs font-medium leading-snug text-base-content/55"
                   >
                     <component
                       :is="stat.icon"
-                      :size="12"
-                      class="text-base-content/40"
+                      :size="14"
+                      class="shrink-0 opacity-75"
                       aria-hidden="true"
                     />
-                    {{ stat.label }}
+                    <span class="truncate">{{ stat.label }}</span>
                   </span>
                   <span
-                    class="shrink-0 text-base font-semibold leading-none tabular-nums text-base-content"
-                    >{{ stat.value }}</span
+                    class="shrink-0 leading-none"
+                    :class="
+                      stat.isEmpty
+                        ? 'text-sm font-medium text-base-content/30'
+                        : 'text-base font-semibold tabular-nums text-base-content'
+                    "
                   >
+                    {{ stat.value }}
+                  </span>
                 </div>
               </div>
 
               <div
                 v-if="memoryNeedsReview || evidence?.subjectivePassCapped"
-                class="mt-3 space-y-1.5"
+                class="mt-2.5 space-y-1.5 border-t border-base-content/[0.06] pt-2.5 dark:border-base-content/[0.08]"
               >
                 <p
                   v-if="memoryNeedsReview"
                   class="flex items-center gap-1.5 text-xs leading-snug text-base-content/55"
                 >
-                  <Clock :size="13" class="shrink-0" aria-hidden="true" />
+                  <Clock :size="14" class="shrink-0 opacity-75" aria-hidden="true" />
                   <span>部分考点待复习</span>
                 </p>
                 <p
                   v-if="evidence?.subjectivePassCapped"
                   class="flex items-center gap-1.5 text-xs leading-snug text-base-content/55"
                 >
-                  <AlertTriangle :size="13" class="shrink-0" aria-hidden="true" />
+                  <AlertTriangle :size="14" class="shrink-0 opacity-75" aria-hidden="true" />
                   <span>主观题样本偏少，建议补练</span>
                 </p>
               </div>
@@ -583,13 +610,13 @@ onBeforeUnmount(cancelPendingRequests)
             <!-- 第二层：训练能力（显眼直出、不折叠、纯档位） -->
             <section
               v-if="trainingAbilityItems.length > 0"
-              class="rounded-2xl bg-base-100 px-3 py-2.5 dark:bg-base-200"
+              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
             >
               <h4
-                class="mb-2 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
+                class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
               >
                 <span
-                  class="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                  class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
                   aria-hidden="true"
                   ><Gauge :size="15"
                 /></span>
@@ -600,21 +627,21 @@ onBeforeUnmount(cancelPendingRequests)
                 <div
                   v-for="item in trainingAbilityItems"
                   :key="item.key"
-                  class="flex items-center justify-between gap-2 py-1.5 first:pt-0.5 last:pb-0.5"
+                  class="flex items-center justify-between gap-2.5 py-2 first:pt-0.5 last:pb-0.5"
                 >
                   <div class="flex min-w-0 items-center gap-2">
                     <span
                       class="flex size-5 shrink-0 items-center justify-center"
                       :class="item.tone"
                       aria-hidden="true"
-                      ><component :is="item.icon" :size="15"
+                      ><component :is="item.icon" :size="14"
                     /></span>
                     <span class="text-sm font-medium leading-snug text-base-content">{{
                       item.label
                     }}</span>
                   </div>
                   <span
-                    class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+                    class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium leading-snug"
                     :class="TRAINING_MASTERY_BADGE_CLASSES[item.level]"
                   >
                     {{ trainingMasteryLabels[item.level] }}
@@ -624,170 +651,177 @@ onBeforeUnmount(cancelPendingRequests)
             </section>
 
             <!-- 第三层：待提升（所有薄弱表现集中置于下方） -->
-            <section v-if="hasSymptoms">
+            <section
+              v-if="hasSymptoms"
+              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+            >
               <h4
-                class="mb-2 flex items-center gap-1.5 px-1 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
+                class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
               >
                 <span
-                  class="flex size-7 items-center justify-center rounded-lg bg-secondary/10 text-secondary"
+                  class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary/10 text-secondary"
                   aria-hidden="true"
                   ><ScanSearch :size="15"
                 /></span>
                 待提升
               </h4>
-              <div class="rounded-2xl bg-base-100 p-3 dark:bg-base-200">
-                <!-- 具体问题列表 -->
-                <div v-if="activeEvaluation.diagnosis.gaps.length > 0" class="space-y-2.5">
-                  <div
-                    v-for="(gap, index) in activeEvaluation.diagnosis.gaps"
-                    :key="`${gap.code}-${index}`"
-                    class="flex items-start gap-2.5"
-                  >
-                    <span
-                      class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md"
-                      :class="severityIconClass(gap.severity)"
-                      aria-hidden="true"
-                      ><Target :size="12"
-                    /></span>
-                    <div class="min-w-0 flex-1">
-                      <p class="text-sm font-medium leading-snug text-base-content">
-                        {{ gap.title }}
-                      </p>
-                      <p class="mt-0.5 text-xs text-base-content/55">
-                        {{ gap.current }} → {{ gap.target }}
-                      </p>
-                    </div>
-                  </div>
-                </div>
 
-                <!-- 错题与考点特征 -->
+              <!-- 具体问题列表 -->
+              <div
+                v-if="activeEvaluation.diagnosis.gaps.length > 0"
+                class="divide-y divide-base-content/[0.06] dark:divide-base-content/[0.08]"
+              >
                 <div
-                  v-if="hasWeaknessProfile && weakness"
-                  class="space-y-3"
-                  :class="
-                    activeEvaluation.diagnosis.gaps.length > 0
-                      ? 'mt-3.5 border-t border-base-content/[0.06] pt-3.5 dark:border-base-content/[0.08]'
-                      : ''
-                  "
+                  v-for="(gap, index) in activeEvaluation.diagnosis.gaps"
+                  :key="`${gap.code}-${index}`"
+                  class="flex items-start gap-2 py-2.5 first:pt-0.5 last:pb-0.5"
                 >
-                  <div v-if="weakness.weakQuestionTypes.length > 0">
-                    <p class="mb-1.5 text-[11px] font-medium text-base-content/50">丢分题型</p>
-                    <div class="flex flex-wrap gap-1.5">
-                      <span
-                        v-for="qt in weakness.weakQuestionTypes"
-                        :key="qt"
-                        class="rounded-full bg-base-200/75 px-2.5 py-0.5 text-xs font-medium text-base-content/80 dark:bg-base-300/50"
-                      >
-                        {{ questionTypeLabels[qt]
-                        }}<template v-if="getQuestionTypeWrongCount(qt) > 0">
-                          <span class="ml-1 tabular-nums text-base-content/50">
-                            错{{ getQuestionTypeWrongCount(qt) }}次
-                          </span>
-                        </template>
-                      </span>
-                    </div>
+                  <span
+                    class="mt-0.5 flex size-5 shrink-0 items-center justify-center"
+                    :class="severityIconClass(gap.severity)"
+                    aria-hidden="true"
+                    ><AlertTriangle :size="14"
+                  /></span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-sm font-medium leading-snug text-base-content">
+                      {{ gap.title }}
+                    </p>
+                    <p class="mt-0.5 text-xs leading-relaxed text-base-content/55">
+                      {{ gap.current }} → {{ gap.target }}
+                    </p>
                   </div>
-
-                  <div v-if="weakness.weakPointKeys.length > 0">
-                    <p class="mb-1.5 text-[11px] font-medium text-base-content/50">薄弱考点</p>
-                    <div class="flex flex-wrap gap-1.5">
-                      <span
-                        v-for="point in weakness.weakPointKeys.slice(0, 6)"
-                        :key="point"
-                        class="rounded-full bg-base-200/75 px-2.5 py-0.5 text-xs text-base-content/80 dark:bg-base-300/50"
-                      >
-                        {{ point
-                        }}<template v-if="getPointWrongCount(point) > 0">
-                          <span class="ml-1 tabular-nums text-base-content/50">
-                            错{{ getPointWrongCount(point) }}次
-                          </span>
-                        </template>
-                      </span>
-                      <span
-                        v-if="weakness.weakPointKeys.length > 6"
-                        class="rounded-full bg-base-200/75 px-2 py-0.5 text-[11px] tabular-nums text-base-content/50 dark:bg-base-300/50"
-                      >
-                        +{{ weakness.weakPointKeys.length - 6 }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div v-if="weakness.stalePointKeys.length > 0">
-                    <p class="mb-1.5 text-[11px] font-medium text-base-content/50">久未复习</p>
-                    <div class="flex flex-wrap gap-1.5">
-                      <span
-                        v-for="point in weakness.stalePointKeys.slice(0, 6)"
-                        :key="point"
-                        class="rounded-full bg-info/10 px-2.5 py-0.5 text-xs text-info dark:bg-info/15"
-                      >
-                        {{ point }}
-                      </span>
-                      <span
-                        v-if="weakness.stalePointKeys.length > 6"
-                        class="rounded-full bg-info/10 px-2 py-0.5 text-[11px] tabular-nums text-info dark:bg-info/15"
-                      >
-                        +{{ weakness.stalePointKeys.length - 6 }}
-                      </span>
-                    </div>
-                  </div>
-
-                  <p
-                    v-if="weakness.stubbornMistakeCount > 0 || weakness.confusionMistakeCount > 0"
-                    class="text-xs tabular-nums text-base-content/60"
-                  >
-                    <template v-if="weakness.stubbornMistakeCount > 0">
-                      反复做错
-                      <span class="font-semibold text-base-content">{{
-                        weakness.stubbornMistakeCount
-                      }}</span>
-                      题
-                    </template>
-                    <template
-                      v-if="weakness.stubbornMistakeCount > 0 && weakness.confusionMistakeCount > 0"
-                    >
-                      ·
-                    </template>
-                    <template v-if="weakness.confusionMistakeCount > 0">
-                      易混淆
-                      <span class="font-semibold text-base-content">{{
-                        weakness.confusionMistakeCount
-                      }}</span>
-                      题
-                    </template>
-                  </p>
                 </div>
+              </div>
+
+              <!-- 错题与考点特征 -->
+              <div
+                v-if="hasWeaknessProfile && weakness"
+                class="space-y-3"
+                :class="
+                  activeEvaluation.diagnosis.gaps.length > 0
+                    ? 'mt-3 border-t border-base-content/[0.06] pt-3 dark:border-base-content/[0.08]'
+                    : ''
+                "
+              >
+                <div v-if="weakness.weakQuestionTypes.length > 0">
+                  <p class="mb-1.5 text-xs font-medium text-base-content/55">丢分题型</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span
+                      v-for="qt in weakness.weakQuestionTypes"
+                      :key="qt"
+                      class="rounded-full bg-base-200/75 px-2.5 py-0.5 text-xs font-medium text-base-content/70 dark:bg-base-300/50"
+                    >
+                      {{ questionTypeLabels[qt]
+                      }}<template v-if="getQuestionTypeWrongCount(qt) > 0">
+                        <span class="ml-1 tabular-nums text-base-content/55">
+                          错{{ getQuestionTypeWrongCount(qt) }}次
+                        </span>
+                      </template>
+                    </span>
+                  </div>
+                </div>
+
+                <div v-if="weakness.weakPointKeys.length > 0">
+                  <p class="mb-1.5 text-xs font-medium text-base-content/55">薄弱考点</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span
+                      v-for="point in weakness.weakPointKeys.slice(0, 6)"
+                      :key="point"
+                      class="rounded-full bg-base-200/75 px-2.5 py-0.5 text-xs font-medium text-base-content/70 dark:bg-base-300/50"
+                    >
+                      {{ point
+                      }}<template v-if="getPointWrongCount(point) > 0">
+                        <span class="ml-1 tabular-nums text-base-content/55">
+                          错{{ getPointWrongCount(point) }}次
+                        </span>
+                      </template>
+                    </span>
+                    <span
+                      v-if="weakness.weakPointKeys.length > 6"
+                      class="rounded-full bg-base-200/75 px-2 py-0.5 text-[11px] font-medium tabular-nums text-base-content/55 dark:bg-base-300/50"
+                    >
+                      +{{ weakness.weakPointKeys.length - 6 }}
+                    </span>
+                  </div>
+                </div>
+
+                <div v-if="weakness.stalePointKeys.length > 0">
+                  <p class="mb-1.5 text-xs font-medium text-base-content/55">久未复习</p>
+                  <div class="flex flex-wrap gap-1.5">
+                    <span
+                      v-for="point in weakness.stalePointKeys.slice(0, 6)"
+                      :key="point"
+                      class="rounded-full bg-info/10 px-2.5 py-0.5 text-xs font-medium text-info dark:bg-info/15"
+                    >
+                      {{ point }}
+                    </span>
+                    <span
+                      v-if="weakness.stalePointKeys.length > 6"
+                      class="rounded-full bg-info/10 px-2 py-0.5 text-[11px] font-medium tabular-nums text-info dark:bg-info/15"
+                    >
+                      +{{ weakness.stalePointKeys.length - 6 }}
+                    </span>
+                  </div>
+                </div>
+
+                <p
+                  v-if="weakness.stubbornMistakeCount > 0 || weakness.confusionMistakeCount > 0"
+                  class="text-xs tabular-nums text-base-content/55"
+                >
+                  <template v-if="weakness.stubbornMistakeCount > 0">
+                    反复做错
+                    <span class="font-semibold text-base-content">{{
+                      weakness.stubbornMistakeCount
+                    }}</span>
+                    题
+                  </template>
+                  <template
+                    v-if="weakness.stubbornMistakeCount > 0 && weakness.confusionMistakeCount > 0"
+                  >
+                    ·
+                  </template>
+                  <template v-if="weakness.confusionMistakeCount > 0">
+                    易混淆
+                    <span class="font-semibold text-base-content">{{
+                      weakness.confusionMistakeCount
+                    }}</span>
+                    题
+                  </template>
+                </p>
               </div>
             </section>
 
             <!-- 第四层：下一步（对应症状的直接行动） -->
-            <section v-if="sortedRecommendations.length > 0">
+            <section
+              v-if="sortedRecommendations.length > 0"
+              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+            >
               <h4
-                class="mb-2 flex items-center gap-1.5 px-1 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
+                class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
               >
                 <span
-                  class="flex size-7 items-center justify-center rounded-lg bg-ai/10 text-ai"
+                  class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-ai/10 text-ai"
                   aria-hidden="true"
                   ><TrendingUp :size="15"
                 /></span>
                 下一步
               </h4>
-              <div
-                class="divide-y divide-base-content/[0.06] overflow-hidden rounded-2xl bg-base-100 dark:divide-base-content/[0.08] dark:bg-base-200"
-              >
+
+              <div class="divide-y divide-base-content/[0.06] dark:divide-base-content/[0.08]">
                 <div
                   v-for="(rec, index) in sortedRecommendations"
                   :key="`${rec.gapCode}-${rec.actionType}-${rec.paperId ?? index}`"
-                  class="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5"
+                  class="flex flex-wrap items-center gap-x-2.5 gap-y-2 py-2.5 first:pt-0.5 last:pb-0.5"
                 >
                   <div class="flex min-w-0 flex-[1_1_9rem] items-start gap-2">
                     <span
                       class="mt-0.5 flex size-5 shrink-0 items-center justify-center"
                       :class="
                         rec.actionType === 'aiGenerate'
-                          ? 'text-ai/70'
+                          ? 'text-ai/75'
                           : rec.actionType === 'mistakes'
-                            ? 'text-secondary/70'
-                            : 'text-primary/70'
+                            ? 'text-secondary/75'
+                            : 'text-primary/75'
                       "
                       aria-hidden="true"
                     >
@@ -808,7 +842,7 @@ onBeforeUnmount(cancelPendingRequests)
                       </p>
                       <p
                         v-if="formatRecommendationSubtitle(rec)"
-                        class="mt-1 text-xs leading-relaxed text-base-content/55"
+                        class="mt-0.5 text-xs leading-relaxed text-base-content/55"
                       >
                         {{ formatRecommendationSubtitle(rec) }}
                       </p>
@@ -852,25 +886,29 @@ onBeforeUnmount(cancelPendingRequests)
             </section>
 
             <!-- 第五层：已掌握优势 -->
-            <section v-if="activeEvaluation.diagnosis.strengths.length > 0">
+            <section
+              v-if="activeEvaluation.diagnosis.strengths.length > 0"
+              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+            >
               <h4
-                class="mb-2 flex items-center gap-1.5 px-1 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
+                class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
               >
                 <span
-                  class="flex size-7 items-center justify-center rounded-lg bg-success/10 text-success"
+                  class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success"
                   aria-hidden="true"
                   ><CircleCheck :size="15"
                 /></span>
                 已掌握
               </h4>
-              <div class="space-y-2 rounded-2xl bg-base-100 p-3 dark:bg-base-200">
+
+              <div class="divide-y divide-base-content/[0.06] dark:divide-base-content/[0.08]">
                 <div
                   v-for="(strength, index) in activeEvaluation.diagnosis.strengths"
                   :key="`${strength.code}-${index}`"
-                  class="flex items-start gap-2.5"
+                  class="flex items-start gap-2 py-2.5 first:pt-0.5 last:pb-0.5"
                 >
                   <span
-                    class="mt-0.5 flex size-5 shrink-0 items-center justify-center text-success/70"
+                    class="mt-0.5 flex size-5 shrink-0 items-center justify-center text-success/75"
                     aria-hidden="true"
                     ><CircleCheck :size="14"
                   /></span>
@@ -878,7 +916,7 @@ onBeforeUnmount(cancelPendingRequests)
                     <p class="text-sm font-medium leading-snug text-base-content">
                       {{ strength.title }}
                     </p>
-                    <p class="mt-0.5 text-xs leading-snug text-base-content/55">
+                    <p class="mt-0.5 text-xs leading-relaxed text-base-content/55">
                       {{ strength.detail }}
                     </p>
                   </div>
@@ -896,7 +934,7 @@ onBeforeUnmount(cancelPendingRequests)
             role="status"
           >
             <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-            <p class="text-xs text-base-content/55">加载中…</p>
+            <p class="text-xs font-medium text-base-content/55">加载中…</p>
           </div>
 
           <div
@@ -930,7 +968,7 @@ onBeforeUnmount(cancelPendingRequests)
                 v-for="(item, index) in historyItems"
                 :key="item.id"
                 type="button"
-                class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
+                class="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
                 :class="
                   activeEvaluation?.id === item.id ? 'bg-primary/[0.06] dark:bg-primary/10' : ''
                 "
@@ -953,7 +991,7 @@ onBeforeUnmount(cancelPendingRequests)
                       {{ scoreDelta(index)! > 0 ? `+${scoreDelta(index)}` : scoreDelta(index) }}
                     </span>
                   </div>
-                  <p class="mt-1 text-xs tabular-nums text-base-content/45">
+                  <p class="mt-1 text-xs tabular-nums text-base-content/55">
                     {{ formatCompactTime(item.createdAt) }}
                   </p>
                 </div>

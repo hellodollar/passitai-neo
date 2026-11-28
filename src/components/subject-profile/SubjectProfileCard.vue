@@ -62,10 +62,14 @@ const summaryStats = computed(() => {
     // 现有接口没有近 7 日的实际错答题数，不从总题数减正确数推算。
     weeklyMistakes: null,
   }
-  return SUBJECT_PRACTICE_STATS.map((stat) => ({
-    ...stat,
-    value: values[stat.key] === null ? '—' : String(values[stat.key]),
-  }))
+  return SUBJECT_PRACTICE_STATS.map((stat) => {
+    const raw = values[stat.key]
+    return {
+      ...stat,
+      isEmpty: raw === null,
+      value: raw === null ? '—' : String(raw),
+    }
+  })
 })
 
 async function loadRecentVolume(subjectCode: string, signal: AbortSignal) {
@@ -159,17 +163,17 @@ watch(
 </script>
 
 <template>
-  <section aria-label="PassIt 评分与练习概览" class="rounded-2xl bg-base-100 p-3 dark:bg-base-200">
-    <div v-if="loading && !profile" role="status" aria-label="正在加载…" class="space-y-3">
-      <div class="flex items-center justify-between gap-3">
-        <span class="h-12 w-36 animate-pulse rounded-xl bg-primary/5 dark:bg-primary/10"></span>
-        <span class="h-4 w-16 animate-pulse rounded bg-base-200/80 dark:bg-base-300/60"></span>
-      </div>
-      <div class="grid grid-cols-2 gap-1.5">
+  <section
+    aria-label="PassIt 评分与练习概览"
+    class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+  >
+    <div v-if="loading && !profile" role="status" aria-label="正在加载…" class="space-y-2.5">
+      <div class="h-14 w-full animate-pulse rounded-xl bg-primary/[0.06] dark:bg-primary/10"></div>
+      <div class="grid grid-cols-2 gap-2">
         <span
           v-for="index in 4"
           :key="index"
-          class="h-8 animate-pulse rounded-lg bg-base-200/65 dark:bg-base-300/45"
+          class="h-10 animate-pulse rounded-xl bg-base-200/65 dark:bg-base-300/45"
         ></span>
       </div>
     </div>
@@ -190,12 +194,12 @@ watch(
     </div>
 
     <template v-else-if="profile">
-      <!-- 与详情统一品牌分数区，未评估保留中性占位。 -->
+      <!-- 与详情统一品牌分数区，未评估显示文案并保留行高防跳动。 -->
       <div
-        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl bg-primary/5 px-3 py-2.5 dark:bg-primary/10"
+        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl bg-primary/[0.06] px-3.5 py-2.5 dark:bg-primary/10"
       >
-        <div class="flex min-w-0 items-center gap-1.5">
-          <Sparkles :size="14" class="text-primary" aria-hidden="true" />
+        <div class="flex min-h-9 min-w-0 items-center gap-1.5">
+          <Sparkles :size="15" class="text-primary" aria-hidden="true" />
           <span class="text-sm font-semibold tracking-tight text-primary">PassIt</span>
           <template v-if="profile.latestEvaluation">
             <span
@@ -203,42 +207,42 @@ watch(
             >
               {{ formatProfileScore(profile.latestEvaluation.estimatedScore) }}
             </span>
-            <span class="self-end pb-0.5 text-xs text-base-content/55">分</span>
+            <span class="self-end pb-0.5 text-xs font-medium text-base-content/55">分</span>
           </template>
-          <template v-else>
-            <span class="text-xl font-semibold leading-none tabular-nums text-base-content/30">
-              —
-            </span>
-            <span class="text-xs text-base-content/45">未评估</span>
-          </template>
+          <span v-else class="ml-1 text-xs font-medium text-base-content/55">未评估</span>
         </div>
 
         <button
           type="button"
           class="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-primary transition-opacity active:opacity-70"
-          aria-label="查看评估详情"
+          :aria-label="profile.latestEvaluation ? '查看评估详情' : '去评估'"
           @click="openDetails"
         >
-          详情
+          {{ profile.latestEvaluation ? '详情' : '去评估' }}
           <ChevronRight :size="14" aria-hidden="true" />
         </button>
       </div>
 
       <!-- 2×2 统计：今日练习 / 今日待纠错 / 7日练习 / 7日错题 -->
-      <div class="mt-2 grid grid-cols-2 gap-1.5">
+      <div class="mt-2.5 grid grid-cols-2 gap-2">
         <div
           v-for="stat in summaryStats"
           :key="stat.label"
-          class="flex min-w-0 items-center justify-between gap-1.5 rounded-lg bg-base-200/65 px-2.5 py-2 dark:bg-base-300/45"
+          class="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-base-200/65 px-3 py-2.5 dark:bg-base-300/45"
         >
           <span
-            class="flex min-w-0 items-center gap-1 text-[11px] leading-snug text-base-content/55"
+            class="flex min-w-0 items-center gap-1.5 text-xs font-medium leading-snug text-base-content/55"
           >
-            <component :is="stat.icon" :size="12" class="text-base-content/40" aria-hidden="true" />
-            {{ stat.label }}
+            <component :is="stat.icon" :size="14" class="shrink-0 opacity-75" aria-hidden="true" />
+            <span class="truncate">{{ stat.label }}</span>
           </span>
           <span
-            class="shrink-0 text-base font-semibold leading-none tabular-nums text-base-content"
+            class="shrink-0 leading-none"
+            :class="
+              stat.isEmpty
+                ? 'text-sm font-medium text-base-content/30'
+                : 'text-base font-semibold tabular-nums text-base-content'
+            "
           >
             {{ stat.value }}
           </span>

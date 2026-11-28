@@ -78,7 +78,7 @@ const examDateText = computed(() =>
         class="col-start-2 row-start-1 text-right leading-snug tabular-nums"
         :class="
           daysUntilExam === null
-            ? 'text-xs text-base-content/45'
+            ? 'text-xs font-medium text-base-content/55'
             : 'text-sm font-semibold text-primary'
         "
       >
@@ -87,7 +87,7 @@ const examDateText = computed(() =>
 
       <p
         v-if="majorMetaText"
-        class="col-start-1 row-start-2 truncate text-xs leading-snug tabular-nums text-base-content/50"
+        class="col-start-1 row-start-2 truncate text-xs leading-snug tabular-nums text-base-content/55"
       >
         {{ majorMetaText }}
       </p>

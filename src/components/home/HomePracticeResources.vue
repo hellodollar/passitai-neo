@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LucideIcon } from '@lucide/vue'
-import { ChevronRight, History, Plus, Sparkles, Target, Timer, Trash2 } from '@lucide/vue'
+import { ChevronRight, Plus, Sparkles, Trash2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { fetchPracticeResources } from '@/api/practice'
@@ -8,7 +8,7 @@ import { deleteAiEnhancePaper, generateAiEnhancePaper } from '@/api/subject-prof
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import BasePopup from '@/components/common/BasePopup.vue'
 import { useLocalPracticeRecords } from '@/composables/useLocalPracticeRecords'
-import { TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
+import { PRACTICE_RESOURCE_ICONS, TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
 import type { DomainValue } from '@/generated/domain-values'
 import {
   aiEnhanceLabels,
@@ -75,25 +75,25 @@ const resourceStyleMap: Record<
   }
 > = {
   baseline: {
-    icon: Target,
+    icon: PRACTICE_RESOURCE_ICONS.baseline,
     tileClass: 'bg-primary/10 text-primary',
     activeTabClass: 'bg-primary/12 text-primary dark:bg-primary/18',
     activeIconClass: 'bg-base-100 text-primary dark:bg-base-200',
   },
   mockExams: {
-    icon: Timer,
+    icon: PRACTICE_RESOURCE_ICONS.mockExams,
     tileClass: 'bg-accent/10 text-accent',
     activeTabClass: 'bg-accent/12 text-accent dark:bg-accent/18',
     activeIconClass: 'bg-base-100 text-accent dark:bg-base-200',
   },
   pastExams: {
-    icon: History,
+    icon: PRACTICE_RESOURCE_ICONS.pastExams,
     tileClass: 'bg-info/10 text-info',
     activeTabClass: 'bg-info/12 text-info dark:bg-info/18',
     activeIconClass: 'bg-base-100 text-info dark:bg-base-200',
   },
   aiEnhance: {
-    icon: Sparkles,
+    icon: PRACTICE_RESOURCE_ICONS.aiEnhance,
     tileClass: 'bg-ai/10 text-ai',
     activeTabClass: 'bg-ai/12 text-ai dark:bg-ai/18',
     activeIconClass: 'bg-base-100 text-ai dark:bg-base-200',
@@ -263,7 +263,12 @@ onBeforeUnmount(() => {
 
 <template>
   <section aria-label="练习题集" class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
-    <div v-if="loading && !resources.length" role="status" aria-label="正在加载…" class="p-3">
+    <div
+      v-if="loading && !resources.length"
+      role="status"
+      aria-label="正在加载…"
+      class="px-3.5 py-3"
+    >
       <div class="grid grid-cols-4 gap-2">
         <div
           v-for="index in 4"
@@ -313,7 +318,7 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else>
-      <div class="p-3">
+      <div class="px-3.5 py-3">
         <div class="grid grid-cols-4 gap-2" role="tablist" aria-label="练习类型">
           <button
             v-for="resource in resources"
@@ -351,7 +356,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div
-        class="mx-3 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
+        class="mx-3.5 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
         aria-hidden="true"
       ></div>
 
