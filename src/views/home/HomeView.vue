@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell, ChevronRight, CircleAlert, EyeOff, GraduationCap } from '@lucide/vue'
+import { Bell, CircleAlert, EyeOff, GraduationCap, SlidersHorizontal } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -234,15 +234,15 @@ watch(
 
 <template>
   <div
-    class="min-h-dvh overflow-x-hidden bg-base-200/80 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-primary)_7%,transparent)_0%,transparent_14rem)] dark:bg-base-100 dark:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-primary)_10%,transparent)_0%,transparent_14rem)]"
+    class="min-h-dvh overflow-x-hidden bg-base-200/80 bg-[radial-gradient(120%_20rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_11%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_5%,transparent)_45%,transparent_100%)] dark:bg-base-100 dark:bg-[radial-gradient(120%_20rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_16%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_8%,transparent)_45%,transparent_100%)]"
   >
     <PageContainer>
       <section class="flex w-full min-w-0 max-w-full flex-col gap-3">
         <h1 class="sr-only">练习首页</h1>
         <header class="relative z-10 flex min-h-9 shrink-0 items-center">
-          <LogoPassitai role="img" aria-label="Passitai" class="h-7 w-auto text-base-content" />
+          <LogoPassitai role="img" aria-label="Passitai" class="h-6 w-auto text-base-content" />
           <button
-            class="relative ml-auto flex size-9 items-center justify-center rounded-full bg-base-100 text-base-content transition-colors active:bg-base-200/60 dark:bg-base-200 dark:active:bg-base-300/50"
+            class="relative ml-auto flex size-9 items-center justify-center rounded-full bg-base-100/90 text-base-content transition-colors active:bg-base-200/60 dark:bg-base-200/90 dark:active:bg-base-300/50"
             type="button"
             :aria-label="
               notifications.unreadCount
@@ -303,52 +303,49 @@ watch(
           />
 
           <div class="space-y-3">
-            <div class="flex items-center justify-between gap-3 px-0.5">
-              <div class="flex items-baseline gap-1.5">
-                <h2 class="text-[15px] font-semibold leading-tight tracking-tight">练习科目</h2>
-                <span class="text-xs font-medium tabular-nums text-base-content/55">
-                  {{ examPlanSubjects.length }} 科
-                </span>
+            <!-- 单行科目切换 + 右侧固定管理入口，把首屏留给核心评分与刷题 -->
+            <div v-if="examPlanSubjects.length > 0" class="flex items-center gap-2">
+              <div v-if="visibleSubjects.length > 0" class="relative -ml-4 min-w-0 flex-1">
+                <div
+                  ref="chipsRow"
+                  class="no-scrollbar flex gap-2 overflow-x-auto py-0.5 pl-4 pr-3"
+                  @scroll.passive="updateChipsScrollHint"
+                >
+                  <button
+                    v-for="subject in visibleSubjects"
+                    :key="subject.code"
+                    class="max-w-[9.5rem] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs transition-colors"
+                    :class="
+                      activeSubject?.code === subject.code
+                        ? 'bg-primary font-semibold text-primary-content'
+                        : 'bg-base-100/90 font-medium text-base-content/70 active:bg-base-200/60 dark:bg-base-200/90 dark:active:bg-base-300/50'
+                    "
+                    type="button"
+                    :aria-pressed="activeSubject?.code === subject.code"
+                    @click="selectSubject(subject.code)"
+                  >
+                    {{ subject.name }}
+                  </button>
+                </div>
+                <span
+                  v-if="chipsCanScrollRight"
+                  class="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-base-200/95 via-base-200/70 to-transparent dark:from-base-100 dark:via-base-100/75"
+                  aria-hidden="true"
+                ></span>
               </div>
+              <span v-else class="flex-1 text-xs font-medium text-base-content/55">
+                已隐藏全部科目
+              </span>
+
               <button
-                class="flex shrink-0 items-center gap-0.5 rounded-full bg-base-100 px-2.5 py-1 text-xs font-medium text-primary transition-colors active:bg-base-200/60 dark:bg-base-200 dark:active:bg-base-300/50"
+                class="flex h-8 shrink-0 items-center gap-1 rounded-full bg-base-100/90 px-2.5 text-xs font-medium text-base-content/70 transition-colors active:bg-base-200/60 dark:bg-base-200/90 dark:active:bg-base-300/50"
                 type="button"
                 aria-label="科目管理"
                 @click="subjectManagerOpen = true"
               >
+                <SlidersHorizontal :size="13" class="text-base-content/55" aria-hidden="true" />
                 管理
-                <ChevronRight :size="14" class="-mr-0.5" />
               </button>
-            </div>
-
-            <div v-if="visibleSubjects.length > 0" class="relative -mx-4">
-              <div
-                ref="chipsRow"
-                class="no-scrollbar flex gap-2 overflow-x-auto px-4 py-0.5"
-                @scroll.passive="updateChipsScrollHint"
-              >
-                <button
-                  v-for="subject in visibleSubjects"
-                  :key="subject.code"
-                  class="max-w-[9.5rem] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs transition-colors"
-                  :class="
-                    activeSubject?.code === subject.code
-                      ? 'bg-primary font-semibold text-primary-content'
-                      : 'bg-base-100 font-medium text-base-content/70 active:bg-base-200/60 dark:bg-base-200 dark:active:bg-base-300/50'
-                  "
-                  type="button"
-                  :aria-pressed="activeSubject?.code === subject.code"
-                  @click="selectSubject(subject.code)"
-                >
-                  {{ subject.name }}
-                </button>
-              </div>
-              <!-- 右侧渐隐提示还有更多科目可横滑 -->
-              <span
-                v-if="chipsCanScrollRight"
-                class="pointer-events-none absolute inset-y-0 right-0 w-9 bg-gradient-to-l from-base-200/95 via-base-200/70 to-transparent dark:from-base-100 dark:via-base-100/75"
-                aria-hidden="true"
-              ></span>
             </div>
 
             <div

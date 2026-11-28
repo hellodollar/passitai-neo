@@ -530,51 +530,47 @@ onBeforeUnmount(cancelPendingRequests)
           </div>
 
           <div v-else class="space-y-3">
-            <!-- 第一层：分数与 2×2 指标与首页 SubjectProfileCard 保持像素级同构 -->
+            <!-- 第一层：与首页 SubjectProfileCard 同构的主视觉评分卡与 4 列通栏指标带 -->
             <section
-              class="overflow-hidden rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+              class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200"
               aria-label="PassIt 综合评分"
             >
               <div
-                class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl bg-primary/[0.06] px-3.5 py-2.5 dark:bg-primary/10"
+                class="bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-primary)_8%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_5%,transparent)_52%,transparent_100%)] px-4 pb-3.5 pt-3.5 dark:bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-primary)_14%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_9%,transparent)_52%,transparent_100%)]"
               >
-                <div class="flex min-h-9 items-center gap-1.5">
-                  <Sparkles :size="15" class="text-primary" aria-hidden="true" />
-                  <span class="text-sm font-semibold tracking-tight text-primary">PassIt</span>
+                <div class="flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+                    <Sparkles :size="14" aria-hidden="true" />
+                    PassIt
+                  </span>
                   <span
-                    class="ml-1 bg-linear-to-br from-primary to-ai bg-clip-text text-4xl font-semibold leading-none tracking-tighter text-transparent tabular-nums"
+                    class="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-base-content/55"
+                  >
+                    <Clock :size="12" aria-hidden="true" />
+                    {{ formatCompactTime(activeEvaluation.createdAt) }}
+                  </span>
+                </div>
+
+                <div class="mt-2.5 flex min-h-11 items-baseline gap-1.5">
+                  <span
+                    class="bg-linear-to-br from-primary to-ai bg-clip-text text-[2.75rem] font-bold leading-none tracking-tighter text-transparent tabular-nums"
                   >
                     {{ formatProfileScore(activeEvaluation.estimatedScore) }}
                   </span>
-                  <span class="self-end pb-0.5 text-xs font-medium text-base-content/55">分</span>
+                  <span class="text-xs font-medium text-base-content/55">分</span>
                 </div>
-                <span
-                  class="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-base-content/55"
-                >
-                  <Clock :size="12" aria-hidden="true" />
-                  {{ formatCompactTime(activeEvaluation.createdAt) }}
-                </span>
               </div>
 
-              <div class="mt-2.5 grid grid-cols-2 gap-2">
+              <div
+                class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] py-3 text-center dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
+              >
                 <div
                   v-for="stat in summaryStats"
-                  :key="stat.label"
-                  class="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-base-200/65 px-3 py-2.5 dark:bg-base-300/45"
+                  :key="stat.key"
+                  class="flex min-w-0 flex-col items-center justify-center px-1"
                 >
                   <span
-                    class="flex min-w-0 items-center gap-1.5 text-xs font-medium leading-snug text-base-content/55"
-                  >
-                    <component
-                      :is="stat.icon"
-                      :size="14"
-                      class="shrink-0 opacity-75"
-                      aria-hidden="true"
-                    />
-                    <span class="truncate">{{ stat.label }}</span>
-                  </span>
-                  <span
-                    class="shrink-0 leading-none"
+                    class="leading-none"
                     :class="
                       stat.isEmpty
                         ? 'text-sm font-medium text-base-content/30'
@@ -583,12 +579,17 @@ onBeforeUnmount(cancelPendingRequests)
                   >
                     {{ stat.value }}
                   </span>
+                  <span
+                    class="mt-1.5 max-w-full truncate text-[11px] font-medium leading-none text-base-content/55"
+                  >
+                    {{ stat.label }}
+                  </span>
                 </div>
               </div>
 
               <div
                 v-if="memoryNeedsReview || evidence?.subjectivePassCapped"
-                class="mt-2.5 space-y-1.5 border-t border-base-content/[0.06] pt-2.5 dark:border-base-content/[0.08]"
+                class="space-y-1.5 border-t border-base-content/[0.06] px-4 py-2.5 dark:border-base-content/[0.08]"
               >
                 <p
                   v-if="memoryNeedsReview"

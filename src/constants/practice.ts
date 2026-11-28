@@ -1,14 +1,5 @@
 import type { LucideIcon } from '@lucide/vue'
-import {
-  BookOpen,
-  CalendarDays,
-  CircleX,
-  History,
-  RotateCcw,
-  Sparkles,
-  Target,
-  Timer,
-} from '@lucide/vue'
+import { History, Sparkles, Target, Timer } from '@lucide/vue'
 
 import type {
   PracticeResourceType,
@@ -66,10 +57,10 @@ export const PRACTICE_RESOURCE_ICONS: Record<PracticeResourceType, LucideIcon> =
   aiEnhance: Sparkles,
 }
 
-/** 首页概览与评价详情共用的指标顺序、名称与图标。 */
+/** 首页概览与评价详情共用的指标顺序与展示名称。 */
 export const SUBJECT_PRACTICE_STATS = [
-  { key: 'todayAnswered', label: '今日练习', icon: BookOpen },
-  { key: 'unresolvedMistakes', label: '今日待纠错', icon: RotateCcw },
-  { key: 'weeklyAnswered', label: '7日练习', icon: CalendarDays },
-  { key: 'weeklyMistakes', label: '7日错题', icon: CircleX },
+  { key: 'todayAnswered', label: '今日练习' },
+  { key: 'unresolvedMistakes', label: '今日待纠错' },
+  { key: 'weeklyAnswered', label: '7日练习' },
+  { key: 'weeklyMistakes', label: '7日错题' },
 ] as const

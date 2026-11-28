@@ -70,33 +70,33 @@ const resourceStyleMap: Record<
   {
     icon: LucideIcon
     tileClass: string
-    activeTabClass: string
     activeIconClass: string
+    barClass: string
   }
 > = {
   baseline: {
     icon: PRACTICE_RESOURCE_ICONS.baseline,
     tileClass: 'bg-primary/10 text-primary',
-    activeTabClass: 'bg-primary/12 text-primary dark:bg-primary/18',
-    activeIconClass: 'bg-base-100 text-primary dark:bg-base-200',
+    activeIconClass: 'text-primary',
+    barClass: 'bg-primary',
   },
   mockExams: {
     icon: PRACTICE_RESOURCE_ICONS.mockExams,
     tileClass: 'bg-accent/10 text-accent',
-    activeTabClass: 'bg-accent/12 text-accent dark:bg-accent/18',
-    activeIconClass: 'bg-base-100 text-accent dark:bg-base-200',
+    activeIconClass: 'text-accent',
+    barClass: 'bg-accent',
   },
   pastExams: {
     icon: PRACTICE_RESOURCE_ICONS.pastExams,
     tileClass: 'bg-info/10 text-info',
-    activeTabClass: 'bg-info/12 text-info dark:bg-info/18',
-    activeIconClass: 'bg-base-100 text-info dark:bg-base-200',
+    activeIconClass: 'text-info',
+    barClass: 'bg-info',
   },
   aiEnhance: {
     icon: PRACTICE_RESOURCE_ICONS.aiEnhance,
     tileClass: 'bg-ai/10 text-ai',
-    activeTabClass: 'bg-ai/12 text-ai dark:bg-ai/18',
-    activeIconClass: 'bg-base-100 text-ai dark:bg-base-200',
+    activeIconClass: 'text-ai',
+    barClass: 'bg-ai',
   },
 }
 
@@ -137,6 +137,11 @@ const deleteDialogOpen = computed({
 function getAnsweredCount(paper: Paper) {
   const count = answeredCountByPaperId.value.get(paper.id) ?? 0
   return Math.min(paper.questionCount, count)
+}
+
+function getAnsweredPercent(paper: Paper) {
+  if (paper.questionCount <= 0) return 0
+  return Math.round((getAnsweredCount(paper) / paper.questionCount) * 100)
 }
 
 function getPaperProgress(paperId: string) {
@@ -269,14 +274,14 @@ onBeforeUnmount(() => {
       aria-label="正在加载…"
       class="px-3.5 py-3"
     >
-      <div class="grid grid-cols-4 gap-2">
+      <div class="grid grid-cols-4 gap-1 rounded-xl bg-base-200/70 p-1 dark:bg-base-300/45">
         <div
           v-for="index in 4"
           :key="index"
-          class="flex h-16 flex-col items-center justify-center gap-1.5 rounded-xl bg-base-200/65 p-2 dark:bg-base-300/45"
+          class="flex h-12 flex-col items-center justify-center gap-1.5 rounded-lg"
         >
-          <span class="size-7 animate-pulse rounded-lg bg-base-200 dark:bg-base-300/70"></span>
-          <span class="h-3 w-11 animate-pulse rounded bg-base-200 dark:bg-base-300/70"></span>
+          <span class="size-4 animate-pulse rounded bg-base-200 dark:bg-base-300/70"></span>
+          <span class="h-3 w-10 animate-pulse rounded bg-base-200 dark:bg-base-300/70"></span>
         </div>
       </div>
       <div
@@ -318,35 +323,38 @@ onBeforeUnmount(() => {
     </div>
 
     <template v-else>
-      <div class="px-3.5 py-3">
-        <div class="grid grid-cols-4 gap-2" role="tablist" aria-label="练习类型">
+      <div class="px-3.5 pb-2.5 pt-3">
+        <div
+          class="grid grid-cols-4 gap-1 rounded-xl bg-base-200/70 p-1 dark:bg-base-300/45"
+          role="tablist"
+          aria-label="练习类型"
+        >
           <button
             v-for="resource in resources"
             :key="resource.id"
-            class="flex min-w-0 flex-col items-center rounded-xl px-1.5 py-2 text-center transition-colors"
+            class="flex min-w-0 flex-col items-center justify-center rounded-lg px-1 py-2 text-center transition-colors"
             :class="
               activeResource?.id === resource.id
-                ? resourceStyleMap[resource.type].activeTabClass
-                : 'bg-base-200/65 text-base-content/70 active:bg-base-200 dark:bg-base-300/45 dark:active:bg-base-300/70'
+                ? 'bg-base-100 text-base-content dark:bg-base-200'
+                : 'text-base-content/55 active:text-base-content'
             "
             type="button"
             role="tab"
             :aria-selected="activeResource?.id === resource.id"
             @click="selectedType = resource.type"
           >
-            <span
-              class="flex size-7 items-center justify-center rounded-lg transition-colors"
+            <component
+              :is="resourceStyleMap[resource.type].icon"
+              :size="15"
               :class="
                 activeResource?.id === resource.id
                   ? resourceStyleMap[resource.type].activeIconClass
-                  : resourceStyleMap[resource.type].tileClass
+                  : 'text-base-content/45'
               "
               aria-hidden="true"
-            >
-              <component :is="resourceStyleMap[resource.type].icon" :size="15" />
-            </span>
+            />
             <span
-              class="mt-1.5 block max-w-full truncate text-xs leading-tight"
+              class="mt-1 block max-w-full truncate text-xs leading-tight"
               :class="activeResource?.id === resource.id ? 'font-semibold' : 'font-medium'"
             >
               {{ resource.name }}
@@ -428,9 +436,31 @@ onBeforeUnmount(() => {
                     · 已刷 {{ getPaperProgress(paper.id)!.completedRounds }} 遍
                   </span>
                 </span>
+
+                <span
+                  v-if="getAnsweredCount(paper) > 0"
+                  class="mt-1.5 block h-1 w-28 max-w-full overflow-hidden rounded-full bg-base-200/80 dark:bg-base-300/50"
+                  aria-hidden="true"
+                >
+                  <span
+                    class="block h-full rounded-full transition-all"
+                    :class="resourceStyleMap[activeResource.type].barClass"
+                    :style="{ width: `${getAnsweredPercent(paper)}%` }"
+                  ></span>
+                </span>
               </span>
 
-              <ChevronRight :size="15" class="shrink-0 text-base-content/30" aria-hidden="true" />
+              <span class="flex shrink-0 items-center gap-1">
+                <span
+                  v-if="
+                    getAnsweredCount(paper) > 0 && getAnsweredCount(paper) < paper.questionCount
+                  "
+                  class="text-xs font-medium text-primary"
+                >
+                  继续
+                </span>
+                <ChevronRight :size="15" class="text-base-content/30" aria-hidden="true" />
+              </span>
             </button>
 
             <button

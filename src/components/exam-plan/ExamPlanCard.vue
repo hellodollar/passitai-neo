@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GraduationCap, Settings2 } from '@lucide/vue'
+import { ChevronRight } from '@lucide/vue'
 import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { computed } from 'vue'
 
@@ -47,65 +47,57 @@ const daysUntilExam = computed(() => {
 
 const countdownText = computed(() => {
   const days = daysUntilExam.value
-  if (days === null) return '无安排'
+  if (days === null) return null
   return days === 0 ? '今天开考' : days === 1 ? '明天开考' : `距考 ${days} 天`
 })
 
-// 次级文字直接展示接口返回的 YYYY-MM-DD 考试日期。
 const examDateText = computed(() =>
   nextExamDate.value ? (activeNextExam.value?.examDate ?? '') : '',
 )
 </script>
 
 <template>
-  <section
-    aria-label="报考专业与考试时间"
-    class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+  <button
+    type="button"
+    aria-label="调整报考专业与考试计划"
+    class="flex w-full items-center justify-between gap-3 rounded-2xl bg-base-100/90 px-4 py-3 text-left transition-colors active:bg-base-200/70 dark:bg-base-200/95 dark:active:bg-base-300/60"
+    @click="emit('edit-exam-plan')"
   >
-    <!-- 左：专业信息；右：倒计时在上、日期在下。两列逐行基线对齐 -->
-    <div class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
-      <h2
-        class="col-start-1 row-start-1 truncate text-base font-semibold leading-snug tracking-tight"
-      >
-        <GraduationCap
-          :size="18"
-          class="mr-1.5 inline-block align-[-0.1875em] text-primary"
-          aria-hidden="true"
-        />{{ plan.major.name }}
-      </h2>
-      <!-- 无考期时只是占位说明，用小字弱色，不与专业名抢视线 -->
-      <p
-        class="col-start-2 row-start-1 text-right leading-snug tabular-nums"
-        :class="
-          daysUntilExam === null
-            ? 'text-xs font-medium text-base-content/55'
-            : 'text-sm font-semibold text-primary'
-        "
-      >
-        {{ countdownText }}
-      </p>
-
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-2">
+        <h2 class="truncate text-base font-semibold leading-snug tracking-tight text-base-content">
+          {{ plan.major.name }}
+        </h2>
+        <span
+          class="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium leading-none text-primary dark:bg-primary/15"
+        >
+          计划
+        </span>
+      </div>
       <p
         v-if="majorMetaText"
-        class="col-start-1 row-start-2 truncate text-xs leading-snug tabular-nums text-base-content/55"
+        class="mt-1 truncate text-xs leading-snug tabular-nums text-base-content/55"
       >
         {{ majorMetaText }}
       </p>
-      <p
-        v-if="examDateText"
-        class="col-start-2 row-start-2 text-right text-xs leading-snug tabular-nums text-base-content/55"
-      >
-        {{ examDateText }}
-      </p>
     </div>
 
-    <button
-      class="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary/10 text-sm font-medium text-primary transition-colors active:bg-primary/15 dark:bg-primary/15 dark:active:bg-primary/20"
-      type="button"
-      @click="emit('edit-exam-plan')"
-    >
-      <Settings2 :size="16" />
-      考试计划
-    </button>
-  </section>
+    <div class="flex shrink-0 items-center gap-1.5">
+      <div class="text-right">
+        <template v-if="countdownText">
+          <p class="text-sm font-semibold leading-snug tabular-nums text-primary">
+            {{ countdownText }}
+          </p>
+          <p
+            v-if="examDateText"
+            class="mt-0.5 text-[11px] leading-snug tabular-nums text-base-content/55"
+          >
+            {{ examDateText }}
+          </p>
+        </template>
+        <p v-else class="text-xs font-medium leading-snug text-base-content/55">考试时间：无安排</p>
+      </div>
+      <ChevronRight :size="15" class="shrink-0 text-base-content/30" aria-hidden="true" />
+    </div>
+  </button>
 </template>

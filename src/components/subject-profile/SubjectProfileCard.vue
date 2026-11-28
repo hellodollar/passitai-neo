@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ChevronRight, Sparkles } from '@lucide/vue'
+import { ChevronRight, Play, Sparkles } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { fetchPracticeRecords } from '@/api/practice'
 import { fetchSubjectProfile } from '@/api/subject-profile'
 import SubjectEvaluationPopup from '@/components/subject-profile/SubjectEvaluationPopup.vue'
+import { useLocalPracticeRecords } from '@/composables/useLocalPracticeRecords'
 import { SUBJECT_PRACTICE_STATS } from '@/constants/practice'
 import { useAuthStore } from '@/stores/auth'
 import type {
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const auth = useAuthStore()
+const { records } = useLocalPracticeRecords()
 const profile = ref<UserSubjectProfile | null>(null)
 const loading = ref(false)
 const error = ref(false)
@@ -66,10 +68,41 @@ const summaryStats = computed(() => {
     const raw = values[stat.key]
     return {
       ...stat,
+      raw,
       isEmpty: raw === null,
       value: raw === null ? '—' : String(raw),
     }
   })
+})
+
+/** 首屏一键开练：优先续练当前科目最近有本地进度的题集，否则打开首个可用题集。 */
+const quickStartTarget = computed(() => {
+  const paperIds: string[] = []
+  const paperIdSet = new Set<string>()
+  for (const resource of props.resources) {
+    for (const paper of resource.list) {
+      if (paper.subjectCode !== props.subjectCode || paperIdSet.has(paper.id)) continue
+      paperIdSet.add(paper.id)
+      paperIds.push(paper.id)
+    }
+  }
+  if (!paperIds.length) return null
+
+  let latestRecordPaperId: string | null = null
+  let latestSavedAt = -1
+  for (const record of records.value) {
+    if (record.source !== 'practice' || !paperIdSet.has(record.paperId)) continue
+    if (Object.keys(record.answers).length === 0) continue
+    if (!latestRecordPaperId || record.savedAt > latestSavedAt) {
+      latestRecordPaperId = record.paperId
+      latestSavedAt = record.savedAt
+    }
+  }
+
+  if (latestRecordPaperId) {
+    return { paperId: latestRecordPaperId, label: '继续练习' }
+  }
+  return { paperId: paperIds[0]!, label: '开始刷题' }
 })
 
 async function loadRecentVolume(subjectCode: string, signal: AbortSignal) {
@@ -165,23 +198,30 @@ watch(
 <template>
   <section
     aria-label="PassIt 评分与练习概览"
-    class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+    class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200"
   >
-    <div v-if="loading && !profile" role="status" aria-label="正在加载…" class="space-y-2.5">
-      <div class="h-14 w-full animate-pulse rounded-xl bg-primary/[0.06] dark:bg-primary/10"></div>
-      <div class="grid grid-cols-2 gap-2">
-        <span
-          v-for="index in 4"
-          :key="index"
-          class="h-10 animate-pulse rounded-xl bg-base-200/65 dark:bg-base-300/45"
-        ></span>
+    <div v-if="loading && !profile" role="status" aria-label="正在加载…" class="p-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="space-y-2">
+          <span class="block h-3.5 w-16 animate-pulse rounded bg-primary/10"></span>
+          <span class="block h-10 w-28 animate-pulse rounded-lg bg-primary/10"></span>
+        </div>
+        <span class="h-9 w-24 animate-pulse rounded-xl bg-base-200 dark:bg-base-300/60"></span>
+      </div>
+      <div
+        class="mt-4 grid grid-cols-4 gap-3 border-t border-base-content/[0.06] pt-3 dark:border-base-content/[0.08]"
+      >
+        <div v-for="index in 4" :key="index" class="flex flex-col items-center gap-1.5">
+          <span class="h-4 w-8 animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+          <span class="h-3 w-11 animate-pulse rounded bg-base-200/75 dark:bg-base-300/45"></span>
+        </div>
       </div>
     </div>
 
     <div
       v-else-if="error && !profile"
       role="alert"
-      class="flex items-center justify-between gap-3 py-0.5"
+      class="flex items-center justify-between gap-3 px-4 py-3.5"
     >
       <p class="text-xs font-medium text-error">学习概览加载失败</p>
       <button
@@ -194,59 +234,94 @@ watch(
     </div>
 
     <template v-else-if="profile">
-      <!-- 与详情统一品牌分数区，未评估显示文案并保留行高防跳动。 -->
+      <!-- 主视觉评分舞台：清透鸢尾渐变底 + 大号品牌分 + 一键开练主按钮 -->
       <div
-        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl bg-primary/[0.06] px-3.5 py-2.5 dark:bg-primary/10"
+        class="bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-primary)_8%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_5%,transparent)_52%,transparent_100%)] px-4 pb-3.5 pt-3.5 dark:bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-primary)_14%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_9%,transparent)_52%,transparent_100%)]"
       >
-        <div class="flex min-h-9 min-w-0 items-center gap-1.5">
-          <Sparkles :size="15" class="text-primary" aria-hidden="true" />
-          <span class="text-sm font-semibold tracking-tight text-primary">PassIt</span>
-          <template v-if="profile.latestEvaluation">
-            <span
-              class="ml-1 bg-linear-to-br from-primary to-ai bg-clip-text text-4xl font-semibold leading-none tracking-tighter text-transparent tabular-nums"
-            >
-              {{ formatProfileScore(profile.latestEvaluation.estimatedScore) }}
-            </span>
-            <span class="self-end pb-0.5 text-xs font-medium text-base-content/55">分</span>
-          </template>
-          <span v-else class="ml-1 text-xs font-medium text-base-content/55">未评估</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+            <Sparkles :size="14" aria-hidden="true" />
+            PassIt
+          </span>
+          <button
+            type="button"
+            class="inline-flex items-center gap-0.5 rounded-full bg-base-100/80 px-2.5 py-1 text-xs font-medium text-primary transition-colors active:bg-base-200/70 dark:bg-base-300/45"
+            :aria-label="profile.latestEvaluation ? '查看评估详情' : '去评估'"
+            @click="openDetails"
+          >
+            {{ profile.latestEvaluation ? '详情' : '去评估' }}
+            <ChevronRight :size="13" aria-hidden="true" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          class="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-primary transition-opacity active:opacity-70"
-          :aria-label="profile.latestEvaluation ? '查看评估详情' : '去评估'"
-          @click="openDetails"
-        >
-          {{ profile.latestEvaluation ? '详情' : '去评估' }}
-          <ChevronRight :size="14" aria-hidden="true" />
-        </button>
+        <div class="mt-2.5 flex items-end justify-between gap-3">
+          <div class="flex min-h-11 min-w-0 items-baseline gap-1.5">
+            <template v-if="profile.latestEvaluation">
+              <span
+                class="bg-linear-to-br from-primary to-ai bg-clip-text text-[2.75rem] font-bold leading-none tracking-tighter text-transparent tabular-nums"
+              >
+                {{ formatProfileScore(profile.latestEvaluation.estimatedScore) }}
+              </span>
+              <span class="text-xs font-medium text-base-content/55">分</span>
+            </template>
+            <span
+              v-else
+              class="self-center text-lg font-medium leading-none tracking-tight text-base-content/55"
+            >
+              未评估
+            </span>
+          </div>
+
+          <button
+            v-if="quickStartTarget"
+            type="button"
+            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-content transition-opacity active:opacity-85"
+            @click="emit('open-paper', quickStartTarget.paperId)"
+          >
+            <Play :size="12" class="fill-current" aria-hidden="true" />
+            {{ quickStartTarget.label }}
+          </button>
+        </div>
       </div>
 
-      <!-- 2×2 统计：今日练习 / 今日待纠错 / 7日练习 / 7日错题 -->
-      <div class="mt-2.5 grid grid-cols-2 gap-2">
-        <div
-          v-for="stat in summaryStats"
-          :key="stat.label"
-          class="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-base-200/65 px-3 py-2.5 dark:bg-base-300/45"
-        >
-          <span
-            class="flex min-w-0 items-center gap-1.5 text-xs font-medium leading-snug text-base-content/55"
+      <!-- 4 列通栏指标带：去嵌套灰块，弱分割线留白呈现 -->
+      <div
+        class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] py-3 text-center dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
+      >
+        <template v-for="stat in summaryStats" :key="stat.key">
+          <button
+            v-if="stat.key === 'unresolvedMistakes' && stat.raw && stat.raw > 0"
+            type="button"
+            class="flex min-w-0 flex-col items-center justify-center px-1 transition-opacity active:opacity-70"
+            @click="emit('open-mistakes')"
           >
-            <component :is="stat.icon" :size="14" class="shrink-0 opacity-75" aria-hidden="true" />
-            <span class="truncate">{{ stat.label }}</span>
-          </span>
-          <span
-            class="shrink-0 leading-none"
-            :class="
-              stat.isEmpty
-                ? 'text-sm font-medium text-base-content/30'
-                : 'text-base font-semibold tabular-nums text-base-content'
-            "
-          >
-            {{ stat.value }}
-          </span>
-        </div>
+            <span class="text-base font-semibold leading-none tabular-nums text-base-content">
+              {{ stat.value }}
+            </span>
+            <span
+              class="mt-1.5 max-w-full truncate text-[11px] font-medium leading-none text-base-content/55"
+            >
+              {{ stat.label }}
+            </span>
+          </button>
+          <div v-else class="flex min-w-0 flex-col items-center justify-center px-1">
+            <span
+              class="leading-none"
+              :class="
+                stat.isEmpty
+                  ? 'text-sm font-medium text-base-content/30'
+                  : 'text-base font-semibold tabular-nums text-base-content'
+              "
+            >
+              {{ stat.value }}
+            </span>
+            <span
+              class="mt-1.5 max-w-full truncate text-[11px] font-medium leading-none text-base-content/55"
+            >
+              {{ stat.label }}
+            </span>
+          </div>
+        </template>
       </div>
     </template>
 
