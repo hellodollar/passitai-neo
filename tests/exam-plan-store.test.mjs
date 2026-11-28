@@ -154,6 +154,7 @@ test('ExamPlanPopup 展示非笔试科目但禁用选择，仅允许勾选并保
   })
   let savedPayloads = []
   const dependencies = {
+    '@lucide/vue': {},
     vue,
     '@/api/options': {
       fetchMajorOptions: async () => [{ id: 'maj-1', code: '120206', name: '人力资源管理' }],

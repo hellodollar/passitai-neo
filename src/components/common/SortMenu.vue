@@ -92,7 +92,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutsideC
   >
     <button
       ref="buttonRef"
-      class="flex h-9 items-center gap-1.5 rounded-xl bg-base-100 px-3 text-xs font-medium text-base-content/70 transition-colors active:bg-base-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-disabled:cursor-wait dark:bg-base-200 dark:active:bg-base-300/50"
+      class="flex h-9 items-center gap-1.5 rounded-xl bg-base-100/90 px-3 text-xs font-medium text-base-content/70 transition-all duration-150 active:scale-[0.97] active:bg-base-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-disabled:cursor-wait dark:bg-base-200/90 dark:active:bg-base-300/50"
       type="button"
       :aria-disabled="loading"
       :aria-label="`排序方式：${selectedLabel}`"

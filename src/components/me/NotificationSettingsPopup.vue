@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CircleAlert } from '@lucide/vue'
 import { ref, watch } from 'vue'
 
 import BasePopup from '@/components/common/BasePopup.vue'
@@ -57,21 +58,41 @@ watch(model, (active) => {
       v-else-if="preferences.isLoading"
       role="status"
       aria-live="polite"
-      class="flex flex-col items-center justify-center gap-2 py-8 text-center"
+      aria-label="正在加载通知设置…"
+      class="grid gap-2"
     >
-      <span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
-      <p class="text-xs font-medium text-base-content/55">正在加载…</p>
+      <div
+        v-for="index in 2"
+        :key="index"
+        class="flex items-center justify-between gap-4 rounded-xl bg-base-200/65 px-3.5 py-3 dark:bg-base-300/45"
+      >
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <span
+            class="block h-3.5 w-24 animate-pulse rounded bg-base-200 dark:bg-base-300/70"
+          ></span>
+          <span
+            class="block h-3 w-44 animate-pulse rounded bg-base-200/80 dark:bg-base-300/55"
+          ></span>
+        </div>
+        <span
+          class="h-5 w-9 shrink-0 animate-pulse rounded-full bg-base-200 dark:bg-base-300/70"
+        ></span>
+      </div>
     </div>
     <div
       v-if="preferences.error || saveError"
       role="alert"
-      class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-error/10 px-3.5 py-2.5 text-xs text-error"
+      class="flex items-center justify-between gap-3 rounded-xl bg-error/10 px-4 py-2.5 text-xs font-medium text-error dark:bg-error/15"
+      :class="preferences.settings ? 'mt-3' : ''"
     >
-      <p class="min-w-0 flex-1">{{ saveError ?? preferences.error }}</p>
+      <span class="flex min-w-0 flex-1 items-center gap-2">
+        <CircleAlert :size="15" class="shrink-0" aria-hidden="true" />
+        <span class="min-w-0 leading-snug">{{ saveError ?? preferences.error }}</span>
+      </span>
       <button
         v-if="!preferences.settings"
         type="button"
-        class="shrink-0 rounded-lg bg-base-100 px-2.5 py-1 text-xs font-medium text-error transition-colors active:opacity-80 dark:bg-base-200"
+        class="h-7 shrink-0 rounded-lg bg-base-100 px-3 text-xs font-medium text-error transition-all duration-150 active:scale-[0.96] active:opacity-80 dark:bg-base-200"
         @click="preferences.load()"
       >
         重试

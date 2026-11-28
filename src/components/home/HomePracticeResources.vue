@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
             <button
               v-if="activeResource.type === 'aiEnhance' && paper.sourceType === 'ai'"
               type="button"
-              class="mr-3 flex size-8 shrink-0 items-center justify-center rounded-lg text-base-content/45 transition-colors hover:text-error active:bg-error/10 active:text-error"
+              class="mr-3 flex size-8 shrink-0 items-center justify-center rounded-lg text-base-content/55 transition-all duration-150 hover:text-error active:scale-[0.96] active:bg-error/10 active:text-error"
               :aria-label="`删除补强卷 ${paper.name}`"
               @click="deleteTarget = paper"
             >
@@ -546,7 +546,7 @@ onBeforeUnmount(() => {
           type="button"
           role="radio"
           :aria-checked="selectedEnhanceType === type"
-          class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors"
+          class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all duration-150 active:scale-[0.99]"
           :class="
             selectedEnhanceType === type
               ? 'border-ai/40 bg-ai/10 font-semibold text-ai dark:bg-ai/15'
@@ -568,7 +568,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <button
           type="button"
-          class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/75 transition-colors active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45"
+          class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/70 transition-all duration-150 active:scale-[0.98] active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45 dark:active:bg-base-300/70"
           :disabled="generating"
           @click="generatePopupOpen = false"
         >
@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           type="button"
-          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
           :disabled="generating"
           @click="handleGenerateAiPaper"
         >
@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
       <template #footer>
         <button
           type="button"
-          class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/75 transition-colors active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45"
+          class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/70 transition-all duration-150 active:scale-[0.98] active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45 dark:active:bg-base-300/70"
           :disabled="deleting"
           @click="deleteTarget = null"
         >
@@ -611,7 +611,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           type="button"
-          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-error text-sm font-medium text-error-content transition-colors active:opacity-90 disabled:opacity-50"
+          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-error text-sm font-medium text-error-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
           :disabled="deleting"
           @click="confirmDeleteAiPaper"
         >

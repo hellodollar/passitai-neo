@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, ClipboardCheck, Clock3, TrendingUp } from '@lucide/vue'
+import { CircleAlert, CircleCheck, ClipboardCheck, Clock3, TrendingUp } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -218,14 +218,52 @@ watch(
     <PageHeader title="练习报告" back-label="返回练习" @back="returnToPractice" />
 
     <div class="px-4 pt-[calc(3.875rem+env(safe-area-inset-top))]">
+      <!-- 与报告结构同构的骨架占位 -->
       <div
         v-if="loading"
-        class="flex min-h-[70dvh] flex-col items-center justify-center gap-2.5 text-center"
+        class="space-y-3"
         role="status"
         aria-live="polite"
+        aria-label="正在加载练习报告…"
       >
-        <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-        <p class="text-xs font-medium text-base-content/55">正在加载…</p>
+        <div class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
+          <div class="flex items-start justify-between gap-3 px-4 pb-3.5 pt-4">
+            <div class="min-w-0 flex-1 space-y-2">
+              <span
+                class="block h-4 w-44 animate-pulse rounded bg-base-200 dark:bg-base-300/70"
+              ></span>
+              <span
+                class="block h-3 w-24 animate-pulse rounded bg-base-200/75 dark:bg-base-300/50"
+              ></span>
+            </div>
+            <span class="h-10 w-16 animate-pulse rounded-xl bg-primary/10"></span>
+          </div>
+          <div
+            class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] py-3 dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
+          >
+            <div v-for="index in 4" :key="index" class="flex flex-col items-center gap-1.5">
+              <span
+                class="h-3 w-10 animate-pulse rounded bg-base-200/75 dark:bg-base-300/45"
+              ></span>
+              <span class="h-4 w-8 animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+            </div>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-base-100 p-4 dark:bg-base-200">
+          <div class="flex items-center justify-between">
+            <span class="h-4 w-20 animate-pulse rounded bg-base-200 dark:bg-base-300/70"></span>
+            <span
+              class="h-7 w-24 animate-pulse rounded-xl bg-base-200/75 dark:bg-base-300/50"
+            ></span>
+          </div>
+          <div class="mt-4 grid grid-cols-8 gap-2">
+            <span
+              v-for="index in 16"
+              :key="index"
+              class="size-7 animate-pulse rounded-full bg-base-200/75 dark:bg-base-300/50"
+            ></span>
+          </div>
+        </div>
       </div>
 
       <div v-else-if="loadError || !result" class="flex min-h-[70dvh] items-center justify-center">
@@ -233,7 +271,7 @@ watch(
           <EmptyState
             :icon="CircleAlert"
             tone="error"
-            title="加载失败"
+            title="报告加载失败"
             description="请稍后重试"
             action-label="重试"
             embedded
@@ -244,7 +282,9 @@ watch(
 
       <template v-else>
         <section class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
-          <div class="flex min-w-0 items-start justify-between gap-3 px-4 pb-3.5 pt-4">
+          <div
+            class="flex min-w-0 items-start justify-between gap-3 bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-primary)_7%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_4%,transparent)_52%,transparent_100%)] px-4 pb-3.5 pt-4 dark:bg-[linear-gradient(135deg,color-mix(in_oklab,var(--color-primary)_13%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_8%,transparent)_52%,transparent_100%)]"
+          >
             <div class="min-w-0">
               <h2 class="truncate text-base font-semibold leading-snug tracking-tight">
                 {{ result.paperName }}
@@ -276,9 +316,13 @@ watch(
               class="shrink-0 text-right"
               :aria-label="`${scoreHeadline.label} ${scoreHeadline.value}${scoreHeadline.unit}`"
             >
-              <p class="text-2xl font-semibold leading-none tabular-nums text-primary">
-                {{ scoreHeadline.value
-                }}<span class="ml-0.5 text-xs font-medium text-primary/80">{{
+              <p class="flex items-baseline justify-end gap-0.5 leading-none">
+                <span
+                  class="bg-linear-to-br from-primary to-ai bg-clip-text text-3xl font-bold tracking-tighter text-transparent tabular-nums"
+                >
+                  {{ scoreHeadline.value }}
+                </span>
+                <span class="text-xs font-medium text-base-content/55">{{
                   scoreHeadline.unit
                 }}</span>
               </p>
@@ -293,25 +337,30 @@ watch(
           >
             <div class="px-2 py-3 text-center">
               <dt class="text-[11px] font-medium text-base-content/55">总题数</dt>
-              <dd class="mt-1 text-base font-semibold tabular-nums text-base-content">
+              <dd class="mt-1 text-base font-semibold leading-none tabular-nums text-base-content">
                 {{ result.totalCount }}
               </dd>
             </div>
             <div class="px-2 py-3 text-center">
               <dt class="text-[11px] font-medium text-base-content/55">正确</dt>
-              <dd class="mt-1 text-base font-semibold tabular-nums text-success">
+              <dd class="mt-1 text-base font-semibold leading-none tabular-nums text-success">
                 {{ result.correctCount }}
               </dd>
             </div>
             <div class="px-2 py-3 text-center">
               <dt class="text-[11px] font-medium text-base-content/55">错误</dt>
-              <dd class="mt-1 text-base font-semibold tabular-nums text-error">
+              <dd class="mt-1 text-base font-semibold leading-none tabular-nums text-error">
                 {{ result.wrongCount }}
               </dd>
             </div>
             <div class="px-2 py-3 text-center">
               <dt class="text-[11px] font-medium text-base-content/55">未答</dt>
-              <dd class="mt-1 text-base font-semibold tabular-nums text-base-content/70">
+              <dd
+                class="mt-1 text-base font-semibold leading-none tabular-nums"
+                :class="
+                  result.unansweredCount > 0 ? 'text-base-content/70' : 'text-base-content/30'
+                "
+              >
                 {{ result.unansweredCount }}
               </dd>
             </div>
@@ -319,9 +368,9 @@ watch(
 
           <div
             v-if="elapsedText"
-            class="flex items-center justify-center gap-1.5 border-t border-base-content/[0.06] py-2.5 text-xs text-base-content/55 dark:border-base-content/[0.08]"
+            class="flex items-center justify-center gap-1.5 border-t border-base-content/[0.06] py-2.5 text-xs font-medium text-base-content/55 dark:border-base-content/[0.08]"
           >
-            <Clock3 :size="14" />
+            <Clock3 :size="14" aria-hidden="true" />
             本次用时 {{ elapsedText }}
           </div>
         </section>
@@ -329,19 +378,22 @@ watch(
         <!-- 主观题三档自评 -->
         <section
           v-if="answeredSubjectiveQuestions.length > 0"
-          class="mt-3.5 overflow-hidden rounded-2xl bg-base-100 p-4 dark:bg-base-200"
+          class="mt-3 overflow-hidden rounded-2xl bg-base-100 p-4 dark:bg-base-200"
         >
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2
-                class="flex items-center gap-1.5 text-[15px] font-semibold leading-tight tracking-tight"
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex min-w-0 items-start gap-2">
+              <span
+                class="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-secondary/10 text-secondary dark:bg-secondary/15"
+                aria-hidden="true"
               >
-                <ClipboardCheck :size="16" class="text-secondary" aria-hidden="true" />
-                主观题自评
-              </h2>
-              <p class="mt-0.5 text-xs leading-snug text-base-content/55">
-                对照参考答案评分，提交后自动计算总分并更新科目画像
-              </p>
+                <ClipboardCheck :size="15" />
+              </span>
+              <div class="min-w-0">
+                <h2 class="text-[15px] font-semibold leading-tight tracking-tight">主观题自评</h2>
+                <p class="mt-0.5 text-xs leading-snug text-base-content/55">
+                  对照参考答案评分，提交后自动计算总分并更新科目画像
+                </p>
+              </div>
             </div>
             <span class="shrink-0 text-xs font-medium tabular-nums text-base-content/55">
               {{ ratedSubjectiveCount }}/{{ answeredSubjectiveQuestions.length }}
@@ -379,7 +431,7 @@ watch(
               <div
                 class="mt-2 space-y-1 rounded-lg bg-base-100/80 px-2.5 py-2 text-xs leading-relaxed dark:bg-base-200/80"
               >
-                <p class="text-base-content/75">
+                <p class="text-base-content/70">
                   <span class="font-medium text-base-content/55">我的答案：</span
                   >{{ question.userAnswer }}
                 </p>
@@ -399,7 +451,7 @@ watch(
                   type="button"
                   role="radio"
                   :aria-checked="selfGradeRatings[question.id] === option.value"
-                  class="flex h-8 items-center justify-center gap-1 rounded-lg border text-xs transition-colors"
+                  class="flex h-8 items-center justify-center gap-1 rounded-lg border text-xs transition-all duration-150 active:scale-[0.97]"
                   :class="
                     selfGradeRatings[question.id] === option.value
                       ? option.activeClass
@@ -416,7 +468,7 @@ watch(
 
           <p
             v-if="subjectiveScorePreview"
-            class="mt-2.5 flex items-center justify-between text-xs tabular-nums text-base-content/65"
+            class="mt-2.5 flex items-center justify-between text-xs tabular-nums text-base-content/70"
           >
             <span>预计主观得分 {{ subjectiveScorePreview.subjectiveScore }} 分</span>
             <span
@@ -427,13 +479,13 @@ watch(
             </span>
           </p>
 
-          <p v-if="selfGradeError" role="alert" class="mt-2.5 text-xs text-error">
+          <p v-if="selfGradeError" role="alert" class="mt-2.5 text-xs font-medium text-error">
             {{ selfGradeError }}
           </p>
 
           <button
             type="button"
-            class="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+            class="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
             :disabled="submittingSelfGrade || ratedSubjectiveCount === 0"
             @click="handleSubmitSelfGrade"
           >
@@ -452,23 +504,23 @@ watch(
           </button>
         </section>
 
-        <section class="mt-3.5 overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
+        <section class="mt-3 overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
           <div class="flex items-center justify-between gap-3 px-4 py-3.5">
             <div>
               <h2 class="text-[15px] font-semibold leading-tight tracking-tight">作答明细</h2>
               <p class="mt-0.5 text-xs leading-snug text-base-content/55">点击题号查看答案与解析</p>
             </div>
             <div
-              class="flex shrink-0 rounded-xl bg-base-200/65 p-1 text-xs dark:bg-base-300/45"
+              class="flex shrink-0 rounded-xl bg-base-200/70 p-1 text-xs dark:bg-base-300/45"
               role="group"
               aria-label="作答筛选"
             >
               <button
-                class="whitespace-nowrap rounded-lg px-2.5 py-1 transition-colors"
+                class="whitespace-nowrap rounded-lg px-2.5 py-1 transition-all duration-150 active:scale-[0.97]"
                 :class="
                   resultFilter === 'all'
-                    ? 'bg-primary/12 font-semibold text-primary dark:bg-primary/18'
-                    : 'font-medium text-base-content/70'
+                    ? 'bg-base-100 font-semibold text-base-content dark:bg-base-200'
+                    : 'font-medium text-base-content/55'
                 "
                 type="button"
                 :aria-pressed="resultFilter === 'all'"
@@ -477,11 +529,11 @@ watch(
                 全部
               </button>
               <button
-                class="whitespace-nowrap rounded-lg px-2.5 py-1 transition-colors"
+                class="whitespace-nowrap rounded-lg px-2.5 py-1 transition-all duration-150 active:scale-[0.97]"
                 :class="
                   resultFilter === 'review'
-                    ? 'bg-error/12 font-semibold text-error dark:bg-error/18'
-                    : 'font-medium text-base-content/70'
+                    ? 'bg-base-100 font-semibold text-base-content dark:bg-base-200'
+                    : 'font-medium text-base-content/55'
                 "
                 type="button"
                 :aria-pressed="resultFilter === 'review'"
@@ -526,7 +578,7 @@ watch(
                 <button
                   v-for="question in questions"
                   :key="question.id"
-                  class="flex size-7 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-colors active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  class="flex size-7 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-all duration-150 active:scale-95 active:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   :class="questionStatusClasses(question.status)"
                   type="button"
                   :aria-label="`第 ${question.index} 题，${RESULT_STATUS_LABELS[question.status]}`"
@@ -538,14 +590,23 @@ watch(
             </div>
           </div>
 
-          <div v-else class="px-4 py-10 text-center text-xs text-base-content/55">
-            当前没有需要复习的题目
+          <div v-else class="flex flex-col items-center justify-center px-6 py-9 text-center">
+            <span
+              class="flex size-12 items-center justify-center rounded-2xl bg-success/10 text-success dark:bg-success/15"
+              aria-hidden="true"
+            >
+              <CircleCheck :size="24" />
+            </span>
+            <p class="mt-3 text-sm font-medium text-base-content">全部答对，无需复习</p>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/55">
+              可切换「全部」查看每道题的答案与解析
+            </p>
           </div>
         </section>
 
-        <div class="mt-3.5 grid grid-cols-2 gap-2.5">
+        <div class="mt-3 grid grid-cols-2 gap-2.5">
           <button
-            class="flex min-h-11 items-center justify-center rounded-2xl bg-base-100 text-sm font-medium text-base-content/70 transition-colors active:bg-base-200/60 dark:bg-base-200 dark:active:bg-base-300/50"
+            class="flex min-h-11 items-center justify-center rounded-2xl bg-base-100 text-sm font-medium text-base-content/70 transition-all duration-150 active:scale-[0.98] active:bg-base-200/60 dark:bg-base-200 dark:active:bg-base-300/50"
             type="button"
             @click="returnToPractice"
           >
@@ -553,7 +614,7 @@ watch(
           </button>
           <button
             v-if="result.subjectCode"
-            class="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+            class="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
             type="button"
             :disabled="evaluatingSubject"
             @click="evaluateAfterPractice"

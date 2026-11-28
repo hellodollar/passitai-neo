@@ -48,17 +48,26 @@ const detailOpen = computed({
         class="mt-4 divide-y divide-base-content/[0.06] overflow-hidden rounded-xl bg-base-200/65 dark:divide-base-content/[0.08] dark:bg-base-300/45"
       >
         <div class="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3 px-3.5 py-2.5">
-          <dt class="text-xs text-base-content/55">我的答案</dt>
+          <dt class="text-xs font-medium text-base-content/55">我的答案</dt>
           <dd
             class="min-w-0 whitespace-pre-wrap break-words text-sm font-medium"
-            :class="selectedQuestion.status === 'wrong' ? 'text-error' : 'text-base-content'"
+            :class="
+              !selectedQuestion.userAnswer
+                ? 'text-base-content/30'
+                : selectedQuestion.status === 'wrong'
+                  ? 'text-error'
+                  : 'text-base-content'
+            "
           >
             {{ selectedQuestion.userAnswer || '未作答' }}
           </dd>
         </div>
         <div class="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-3 px-3.5 py-2.5">
-          <dt class="text-xs text-base-content/55">正确答案</dt>
-          <dd class="min-w-0 whitespace-pre-wrap break-words text-sm font-medium text-success">
+          <dt class="text-xs font-medium text-base-content/55">正确答案</dt>
+          <dd
+            class="min-w-0 whitespace-pre-wrap break-words text-sm font-medium"
+            :class="selectedQuestion.correctAnswer ? 'text-success' : 'text-base-content/30'"
+          >
             {{ selectedQuestion.correctAnswer || '待批阅' }}
           </dd>
         </div>

@@ -724,12 +724,31 @@ watch(answerSheetOpen, (open) => {
 
     <section
       v-if="paperLoadState === 'loading'"
-      class="flex flex-1 flex-col items-center justify-center gap-2.5 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-[calc(3.125rem+env(safe-area-inset-top))] text-center"
+      class="flex flex-1 flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-[calc(4rem+env(safe-area-inset-top))]"
       role="status"
       aria-live="polite"
+      aria-label="正在加载题目…"
     >
-      <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-      <p class="text-xs font-medium text-base-content/55">正在加载…</p>
+      <div class="flex items-center justify-between gap-3">
+        <span class="h-5 w-14 animate-pulse rounded-full bg-primary/10"></span>
+        <span class="h-3.5 w-20 animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+      </div>
+      <div class="mt-3.5 space-y-2">
+        <span class="block h-4 w-full animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+        <span class="block h-4 w-4/5 animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+      </div>
+      <div class="mt-5 grid gap-2.5">
+        <div
+          v-for="index in 4"
+          :key="index"
+          class="flex h-12 items-center gap-3 rounded-xl bg-base-200/65 px-3 dark:bg-base-200/85"
+        >
+          <span
+            class="size-6 shrink-0 animate-pulse rounded-full bg-base-100 dark:bg-base-300/60"
+          ></span>
+          <span class="h-3.5 flex-1 animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+        </div>
+      </div>
     </section>
 
     <!-- 题目舞台:上一题/当前题/下一题三栏,横滑跟手,相邻题随拖拽露出 -->
@@ -926,7 +945,7 @@ watch(answerSheetOpen, (open) => {
 
       <template #footer>
         <button
-          class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/75 transition-colors active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45 dark:active:bg-base-300/70"
+          class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/70 transition-all duration-150 active:scale-[0.98] active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45 dark:active:bg-base-300/70"
           type="button"
           :disabled="submitting"
           @click="submitConfirmOpen = false"
@@ -934,13 +953,13 @@ watch(answerSheetOpen, (open) => {
           取消
         </button>
         <button
-          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+          class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
           type="button"
           :disabled="submitting"
           @click="confirmSubmitPaper"
         >
           <span v-if="submitting" class="loading loading-spinner loading-xs"></span>
-          {{ submitting ? '提交中' : '确定' }}
+          {{ submitting ? '提交中…' : '确定' }}
         </button>
       </template>
     </BaseDialog>

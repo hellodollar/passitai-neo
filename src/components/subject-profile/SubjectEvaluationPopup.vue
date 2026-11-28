@@ -464,7 +464,7 @@ onBeforeUnmount(cancelPendingRequests)
           <button
             v-else
             type="button"
-            class="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-base-content/60 transition-colors active:bg-base-200/70 dark:active:bg-base-300/50"
+            class="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-medium text-base-content/70 transition-colors active:bg-base-200/70 dark:active:bg-base-300/50"
             @click="activeTab = 'history'"
           >
             <History :size="14" aria-hidden="true" />
@@ -559,7 +559,7 @@ onBeforeUnmount(cancelPendingRequests)
             <p class="mt-0.5 text-sm font-medium text-base-content">评估记录加载失败</p>
             <button
               type="button"
-              class="mt-1 h-8 rounded-lg bg-error/10 px-3.5 text-xs font-medium text-error transition-colors active:bg-error/15"
+              class="mt-1 h-8 rounded-lg bg-error/10 px-3.5 text-xs font-medium text-error transition-all duration-150 active:scale-[0.97] active:bg-error/15 dark:bg-error/15"
               @click="loadHistory(1)"
             >
               重试
@@ -955,7 +955,7 @@ onBeforeUnmount(cancelPendingRequests)
                           : rec.actionType === 'mistakes'
                             ? '纠错'
                             : generatingIndex === index
-                              ? '生成中'
+                              ? '生成中…'
                               : '补强'
                       }}
                     </span>
@@ -1009,22 +1009,41 @@ onBeforeUnmount(cancelPendingRequests)
         <template v-else>
           <div
             v-if="historyLoading && historyItems.length === 0"
-            class="flex min-h-52 flex-col items-center justify-center gap-2 text-center"
+            class="divide-y divide-base-content/[0.06] overflow-hidden rounded-2xl bg-base-100 dark:divide-base-content/[0.08] dark:bg-base-200"
             role="status"
+            aria-label="正在加载评估记录…"
           >
-            <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-            <p class="text-xs font-medium text-base-content/55">加载中…</p>
+            <div
+              v-for="i in 4"
+              :key="i"
+              class="flex items-center justify-between gap-3 px-4 py-3.5"
+            >
+              <div class="min-w-0 flex-1 space-y-2">
+                <div class="flex items-center gap-2">
+                  <div class="skeleton h-4 w-16 rounded-md"></div>
+                  <div class="skeleton h-4 w-10 rounded-full"></div>
+                </div>
+                <div class="skeleton h-3 w-24 rounded-md"></div>
+              </div>
+              <div class="skeleton size-4 shrink-0 rounded"></div>
+            </div>
           </div>
 
           <div
             v-else-if="historyError && historyItems.length === 0"
-            class="flex min-h-52 flex-col items-center justify-center gap-2.5 text-center"
+            class="flex min-h-56 flex-col items-center justify-center gap-2.5 px-6 text-center"
             role="alert"
           >
-            <p class="text-xs font-medium text-error">加载失败</p>
+            <span
+              class="flex size-12 items-center justify-center rounded-2xl bg-error/10 text-error dark:bg-error/15"
+              aria-hidden="true"
+            >
+              <AlertTriangle :size="24" />
+            </span>
+            <p class="mt-0.5 text-sm font-medium text-base-content">评估记录加载失败</p>
             <button
               type="button"
-              class="h-8 rounded-lg bg-error/10 px-3 text-xs font-medium text-error active:bg-error/15"
+              class="mt-1 h-8 rounded-lg bg-error/10 px-3.5 text-xs font-medium text-error transition-all duration-150 active:scale-[0.97] active:bg-error/15 dark:bg-error/15"
               @click="loadHistory(1)"
             >
               重试
@@ -1036,7 +1055,7 @@ onBeforeUnmount(cancelPendingRequests)
             class="flex min-h-56 flex-col items-center justify-center px-6 text-center"
           >
             <span
-              class="flex size-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/45 dark:bg-base-200"
+              class="flex size-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/55 dark:bg-base-200"
               aria-hidden="true"
             >
               <History :size="24" />
@@ -1089,7 +1108,7 @@ onBeforeUnmount(cancelPendingRequests)
             <div v-if="hasMoreHistory" class="text-center">
               <button
                 type="button"
-                class="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-4 text-xs font-medium text-base-content/70 transition-colors active:bg-base-200 disabled:opacity-50 dark:bg-base-200"
+                class="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-4 text-xs font-medium text-base-content/70 transition-all duration-150 active:scale-[0.97] active:bg-base-200 disabled:opacity-50 dark:bg-base-200"
                 :disabled="historyLoading"
                 @click="loadHistory(historyPage + 1)"
               >
@@ -1109,7 +1128,7 @@ onBeforeUnmount(cancelPendingRequests)
     <template #footer>
       <button
         type="button"
-        class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+        class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
         :disabled="evaluating || generatingIndex !== null || !subjectCode"
         @click="runManualEvaluation"
       >

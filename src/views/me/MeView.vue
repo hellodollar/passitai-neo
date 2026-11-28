@@ -66,6 +66,7 @@ interface SettingsRow {
   icon: LucideIcon
   iconClass: string
   desc: string
+  descTone?: 'error'
   badge?: boolean
 }
 
@@ -84,7 +85,7 @@ const settingsRows = computed<SettingsRow[]>(() => [
     action: 'messages',
     title: '消息中心',
     icon: Bell,
-    iconClass: 'bg-primary/10 text-primary',
+    iconClass: 'bg-primary/10 text-primary dark:bg-primary/15',
     desc: '学习消息、系统公告',
     badge: true,
   },
@@ -92,27 +93,30 @@ const settingsRows = computed<SettingsRow[]>(() => [
     action: 'appearance',
     title: '外观',
     icon: SunMoon,
-    iconClass: 'bg-base-200/75 text-base-content/65 dark:bg-base-300/50',
+    iconClass: 'bg-base-200/75 text-base-content/70 dark:bg-base-300/50',
     desc: appearanceLabel.value,
   },
   {
     action: 'notification',
     title: '通知',
     icon: BellRing,
-    iconClass: 'bg-info/10 text-info',
+    iconClass: 'bg-info/10 text-info dark:bg-info/15',
     desc: notificationSettingsStore.isLoading
       ? '加载中…'
-      : notificationSettingsStore.settings
-        ? notificationSettingsStore.settings.inAppBanner
-          ? '应用内横幅已开启'
-          : '应用内横幅已关闭'
-        : '',
+      : notificationSettingsStore.error
+        ? '加载失败'
+        : notificationSettingsStore.settings
+          ? notificationSettingsStore.settings.inAppBanner
+            ? '应用内横幅已开启'
+            : '应用内横幅已关闭'
+          : '',
+    descTone: notificationSettingsStore.error ? 'error' : undefined,
   },
   {
     action: 'exam-plan',
     title: '考试计划',
     icon: GraduationCap,
-    iconClass: 'bg-secondary/10 text-secondary',
+    iconClass: 'bg-secondary/10 text-secondary dark:bg-secondary/15',
     desc: examPlanStore.isLoading
       ? '加载中…'
       : examPlanStore.error
@@ -120,19 +124,20 @@ const settingsRows = computed<SettingsRow[]>(() => [
         : examPlanStore.plan
           ? `${examPlanStore.plan.major.name} · ${examPlanStore.plan.subjects.length}科`
           : '未设置',
+    descTone: examPlanStore.error ? 'error' : undefined,
   },
   {
     action: 'practice',
     title: '练习设置',
     icon: Settings2,
-    iconClass: 'bg-accent/10 text-accent',
+    iconClass: 'bg-accent/10 text-accent dark:bg-accent/15',
     desc: `已开 ${enabledPracticeCount.value} 项`,
   },
   {
     action: 'cleanup',
     title: '数据管理',
     icon: Eraser,
-    iconClass: 'bg-base-200/75 text-base-content/65 dark:bg-base-300/50',
+    iconClass: 'bg-base-200/75 text-base-content/70 dark:bg-base-300/50',
     desc:
       localPracticeRecords.value.length > 0
         ? `${localPracticeRecords.value.length} 份本地作答`
@@ -142,7 +147,7 @@ const settingsRows = computed<SettingsRow[]>(() => [
     action: 'account',
     title: '账户安全',
     icon: UserRound,
-    iconClass: 'bg-primary/10 text-primary',
+    iconClass: 'bg-primary/10 text-primary dark:bg-primary/15',
     desc: '密码与邮箱',
   },
 ])
@@ -206,7 +211,9 @@ watch(
 </script>
 
 <template>
-  <div class="min-h-dvh overflow-x-hidden bg-base-200/80 dark:bg-base-100">
+  <div
+    class="min-h-dvh overflow-x-hidden bg-base-200/80 bg-[radial-gradient(120%_18rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_10%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_5%,transparent)_45%,transparent_100%)] dark:bg-base-100 dark:bg-[radial-gradient(120%_18rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_14%,transparent)_0%,color-mix(in_oklab,var(--color-ai)_7%,transparent)_45%,transparent_100%)]"
+  >
     <PageContainer>
       <section class="flex flex-col gap-3">
         <h1 class="sr-only">我的</h1>
@@ -214,7 +221,7 @@ watch(
         <!-- 头部资料 -->
         <div class="flex flex-col items-center px-4 py-3 text-center">
           <span
-            class="flex size-13 items-center justify-center rounded-full bg-primary text-primary-content"
+            class="flex size-14 items-center justify-center rounded-full bg-linear-to-br from-primary to-ai text-primary-content"
             aria-hidden="true"
           >
             <UserRound :size="24" />
@@ -230,18 +237,18 @@ watch(
         </div>
 
         <!-- 设置列表：纯白一体化卡片，行相连，弱分隔线 -->
-        <div class="overflow-hidden rounded-2xl bg-base-100 py-0.5 dark:bg-base-200">
+        <div class="overflow-hidden rounded-2xl bg-base-100 py-1 dark:bg-base-200">
           <button
             v-for="(row, rowIndex) in settingsRows"
             :key="row.action"
-            class="relative flex w-full min-w-0 items-center gap-3 px-3.5 py-2.5 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
+            class="relative flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
             type="button"
             @click="openRowAction(row.action)"
           >
             <span
               v-if="rowIndex > 0"
               aria-hidden="true"
-              class="pointer-events-none absolute left-[3.875rem] right-3.5 top-0 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
+              class="pointer-events-none absolute left-16 right-4 top-0 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
             ></span>
             <span
               class="flex size-9 shrink-0 items-center justify-center rounded-xl"
@@ -256,7 +263,10 @@ watch(
               </span>
               <span
                 v-if="row.desc"
-                class="mt-0.5 block truncate text-xs leading-snug text-base-content/55"
+                class="mt-0.5 block truncate text-xs leading-snug"
+                :class="
+                  row.descTone === 'error' ? 'font-medium text-error' : 'text-base-content/55'
+                "
               >
                 {{ row.desc }}
               </span>
@@ -280,25 +290,25 @@ watch(
         </div>
 
         <button
-          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-base-100 text-sm font-medium text-error transition-colors active:bg-error/10 disabled:opacity-50 dark:bg-base-200 dark:active:bg-error/15"
+          class="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-base-100 text-sm font-medium text-error transition-all duration-150 active:scale-[0.98] active:bg-error/10 disabled:opacity-50 dark:bg-base-200 dark:active:bg-error/15"
           type="button"
           :disabled="signingOut"
           @click="logout"
         >
           <span v-if="signingOut" class="loading loading-spinner loading-xs"></span>
           <LogOut v-else :size="15" aria-hidden="true" />
-          退出登录
+          {{ signingOut ? '退出中…' : '退出登录' }}
         </button>
 
         <BasePopup v-model="accountPopupOpen" title="账户与安全">
           <div class="grid gap-2">
             <button
-              class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_1.125rem] items-center gap-3 rounded-xl bg-base-200/65 px-3.5 py-3 text-left transition-colors active:bg-base-200 dark:bg-base-300/45 dark:active:bg-base-300/70"
+              class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_1.125rem] items-center gap-3 rounded-xl bg-base-200/65 px-3.5 py-3 text-left transition-all duration-150 active:scale-[0.99] active:bg-base-200 dark:bg-base-300/45 dark:active:bg-base-300/70"
               type="button"
               @click="openAccountAction('password')"
             >
               <span
-                class="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                class="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15"
               >
                 <KeyRound :size="16" />
               </span>
@@ -314,12 +324,12 @@ watch(
             </button>
 
             <button
-              class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_1.125rem] items-center gap-3 rounded-xl bg-base-200/65 px-3.5 py-3 text-left transition-colors active:bg-base-200 dark:bg-base-300/45 dark:active:bg-base-300/70"
+              class="grid w-full grid-cols-[2.25rem_minmax(0,1fr)_1.125rem] items-center gap-3 rounded-xl bg-base-200/65 px-3.5 py-3 text-left transition-all duration-150 active:scale-[0.99] active:bg-base-200 dark:bg-base-300/45 dark:active:bg-base-300/70"
               type="button"
               @click="openAccountAction('email')"
             >
               <span
-                class="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                class="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15"
               >
                 <Mail :size="16" />
               </span>

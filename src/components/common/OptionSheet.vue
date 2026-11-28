@@ -49,7 +49,7 @@ async function scrollToSelected() {
   <button
     v-bind="$attrs"
     class="flex h-11 min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-transparent bg-base-200/65 px-3.5 text-left text-sm transition-colors active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45 dark:active:bg-base-300/70"
-    :class="modelValue ? 'text-base-content' : 'text-base-content/45'"
+    :class="modelValue ? 'font-medium text-base-content' : 'text-base-content/55'"
     type="button"
     :aria-label="title"
     aria-haspopup="dialog"

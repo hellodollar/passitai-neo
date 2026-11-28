@@ -8,7 +8,9 @@ const router = useRouter()
 </script>
 
 <template>
-  <main class="flex min-h-dvh items-center justify-center bg-base-200/80 px-4 dark:bg-base-100">
+  <main
+    class="flex min-h-dvh items-center justify-center bg-base-200/80 bg-[radial-gradient(120%_18rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_8%,transparent)_0%,transparent_100%)] px-4 dark:bg-base-100 dark:bg-[radial-gradient(120%_18rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_12%,transparent)_0%,transparent_100%)]"
+  >
     <div class="w-full max-w-sm">
       <h1 class="sr-only">页面不存在</h1>
       <EmptyState

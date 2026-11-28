@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Bell } from '@lucide/vue'
+import { Bell, CircleAlert } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -118,14 +118,18 @@ onBeforeUnmount(() => {
     <div
       class="flex w-full min-w-0 flex-1 flex-col px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(3.75rem+env(safe-area-inset-top))]"
     >
+      <!-- 已有列表时的刷新/翻页异常提示 -->
       <div
-        v-if="error"
+        v-if="error && items.length > 0"
         role="alert"
-        class="mb-2.5 flex items-center justify-between gap-3 rounded-xl bg-error/10 px-3.5 py-2.5 text-xs text-error"
+        class="mb-3 flex items-center justify-between gap-3 rounded-xl bg-error/10 px-4 py-2.5 text-xs font-medium text-error dark:bg-error/15"
       >
-        <p class="min-w-0 flex-1">{{ error }}</p>
+        <span class="flex min-w-0 flex-1 items-center gap-2">
+          <CircleAlert :size="15" class="shrink-0" aria-hidden="true" />
+          <span class="min-w-0 leading-snug">{{ error }}</span>
+        </span>
         <button
-          class="shrink-0 rounded-lg bg-base-100 px-2.5 py-1 text-xs font-medium text-error transition-colors active:opacity-80 disabled:opacity-50 dark:bg-base-200"
+          class="h-7 shrink-0 rounded-lg bg-base-100 px-3 text-xs font-medium text-error transition-all duration-150 active:scale-[0.96] active:opacity-80 disabled:opacity-50 dark:bg-base-200"
           type="button"
           :disabled="loading"
           @click="load()"
@@ -133,64 +137,129 @@ onBeforeUnmount(() => {
           重试
         </button>
       </div>
+
+      <!-- 首次加载骨架占位 -->
       <div
         v-if="loading && !items.length"
-        class="flex flex-1 flex-col items-center justify-center gap-2.5 pb-[calc(3.5rem+env(safe-area-inset-bottom))] text-center"
+        class="space-y-3"
         role="status"
         aria-live="polite"
+        aria-label="正在加载消息…"
       >
-        <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-        <p class="text-xs font-medium text-base-content/55">正在加载…</p>
-      </div>
-      <div v-else-if="!error && !items.length" class="rounded-2xl bg-base-100 dark:bg-base-200">
-        <EmptyState :icon="Bell" title="暂无消息" embedded />
-      </div>
-      <div v-for="group in groups" :key="group.label" class="mb-3">
-        <p class="mb-2 mt-1 px-0.5 text-xs font-medium text-base-content/55">{{ group.label }}</p>
-        <div class="space-y-2">
+        <span class="block h-3.5 w-10 animate-pulse rounded bg-base-300/60 dark:bg-base-200"></span>
+        <div class="space-y-2.5">
           <div
-            v-for="item in group.items"
-            :key="item.id"
-            class="flex w-full min-w-0 items-start gap-3 rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+            v-for="index in 4"
+            :key="index"
+            class="flex items-start gap-3 rounded-2xl bg-base-100 px-4 py-3 dark:bg-base-200"
           >
             <span
-              class="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-              ><Bell :size="16" aria-hidden="true" /><span
-                v-if="!item.readAt"
-                class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-base-100 bg-error dark:border-base-200"
-                aria-label="未读"
-              ></span
+              class="size-9 shrink-0 animate-pulse rounded-xl bg-base-200/80 dark:bg-base-300/60"
             ></span>
-            <span class="min-w-0 flex-1"
-              ><span
-                class="block truncate text-sm leading-snug"
-                :class="
-                  item.readAt
-                    ? 'font-medium text-base-content/70'
-                    : 'font-semibold text-base-content'
-                "
-                >{{ item.title }}</span
-              ><span
-                v-if="preferences.settings?.contentPreview"
-                class="mt-0.5 line-clamp-2 block text-xs leading-snug text-base-content/55"
-                >{{ item.contentPreview }}</span
-              ><span class="mt-1 block text-[11px] text-base-content/55">{{
-                formatShanghaiDateTime(item.publishedAt)
-              }}</span></span
-            >
+            <div class="min-w-0 flex-1 space-y-2">
+              <span
+                class="block h-3.5 w-44 animate-pulse rounded bg-base-200/80 dark:bg-base-300/60"
+              ></span>
+              <span
+                class="block h-3 w-full animate-pulse rounded bg-base-200/65 dark:bg-base-300/45"
+              ></span>
+              <span
+                class="block h-2.5 w-24 animate-pulse rounded bg-base-200/65 dark:bg-base-300/45"
+              ></span>
+            </div>
           </div>
         </div>
       </div>
-      <button
-        v-if="items.length && page * 20 < total"
-        class="mt-1 flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl bg-base-100 text-xs font-medium text-base-content/70 transition-colors active:bg-base-200/60 disabled:opacity-50 dark:bg-base-200 dark:active:bg-base-300/50"
-        type="button"
-        :disabled="loading"
-        @click="load(true)"
+
+      <!-- 首次加载失败态 -->
+      <div
+        v-else-if="error && !items.length"
+        class="flex flex-1 items-center justify-center pb-[calc(3rem+env(safe-area-inset-bottom))]"
       >
-        <span v-if="loading" class="loading loading-spinner loading-xs" aria-hidden="true"></span>
-        {{ loading ? '加载中…' : '加载更多' }}
-      </button>
+        <div class="w-full rounded-2xl bg-base-100 dark:bg-base-200">
+          <EmptyState
+            :icon="CircleAlert"
+            tone="error"
+            title="消息加载失败"
+            :description="error"
+            action-label="重试"
+            embedded
+            @action="load()"
+          />
+        </div>
+      </div>
+
+      <!-- 空态 -->
+      <div
+        v-else-if="!items.length"
+        class="flex flex-1 items-center justify-center pb-[calc(3rem+env(safe-area-inset-bottom))]"
+      >
+        <div class="w-full rounded-2xl bg-base-100 dark:bg-base-200">
+          <EmptyState
+            :icon="Bell"
+            tone="neutral"
+            title="暂无消息"
+            description="学习提醒与系统公告会显示在这里"
+            embedded
+          />
+        </div>
+      </div>
+
+      <template v-else>
+        <div v-for="group in groups" :key="group.label" class="mb-3">
+          <p class="mb-2 mt-1 px-0.5 text-xs font-medium text-base-content/55">{{ group.label }}</p>
+          <div class="space-y-2.5">
+            <div
+              v-for="item in group.items"
+              :key="item.id"
+              class="flex w-full min-w-0 items-start gap-3 rounded-2xl bg-base-100 px-4 py-3 dark:bg-base-200"
+            >
+              <span
+                class="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15"
+              >
+                <Bell :size="16" aria-hidden="true" />
+                <span
+                  v-if="!item.readAt"
+                  class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-base-100 bg-error dark:border-base-200"
+                  aria-label="未读"
+                ></span>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span
+                  class="block truncate text-sm leading-snug"
+                  :class="
+                    item.readAt
+                      ? 'font-medium text-base-content/70'
+                      : 'font-semibold text-base-content'
+                  "
+                >
+                  {{ item.title }}
+                </span>
+                <span
+                  v-if="preferences.settings?.contentPreview"
+                  class="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-base-content/55"
+                >
+                  {{ item.contentPreview }}
+                </span>
+                <span class="mt-1 block text-[11px] font-medium tabular-nums text-base-content/55">
+                  {{ formatShanghaiDateTime(item.publishedAt) }}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <button
+          v-if="page * 20 < total"
+          class="mt-1 flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl bg-base-100 text-xs font-medium text-base-content/70 transition-all duration-150 active:scale-[0.98] active:bg-base-200/60 disabled:opacity-50 dark:bg-base-200 dark:active:bg-base-300/50"
+          type="button"
+          :disabled="loading"
+          @click="load(true)"
+        >
+          <span v-if="loading" class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+          {{ loading ? '加载中…' : '加载更多' }}
+        </button>
+      </template>
     </div>
   </section>
 </template>

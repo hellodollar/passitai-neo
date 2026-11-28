@@ -39,7 +39,7 @@ const id = useId()
         :size="16"
         aria-hidden="true"
         class="shrink-0"
-        :class="error ? 'text-error' : 'text-base-content/40'"
+        :class="error ? 'text-error' : 'text-base-content/55'"
       />
       <input
         :id="id"
@@ -50,7 +50,7 @@ const id = useId()
         v-model="model"
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="error ? `${id}-error` : undefined"
-        class="min-w-0 grow bg-transparent text-sm text-base-content outline-none placeholder:text-base-content/40"
+        class="min-w-0 grow bg-transparent text-sm text-base-content outline-none placeholder:text-base-content/30"
         @blur="$emit('blur')"
       />
     </span>

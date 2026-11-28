@@ -76,7 +76,7 @@ watch(
               </span>
             </span>
             <button
-              class="flex h-8 shrink-0 items-center rounded-lg bg-base-100 px-3 text-xs font-medium text-base-content/70 transition-colors active:bg-base-200/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-40 dark:bg-base-200 dark:active:bg-base-300/60"
+              class="flex h-8 shrink-0 items-center rounded-lg bg-base-100 px-3 text-xs font-medium text-base-content/70 transition-all duration-150 active:scale-[0.96] active:bg-base-200/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-40 dark:bg-base-200 dark:active:bg-base-300/60"
               type="button"
               :disabled="records.length === 0"
               aria-label="清除全部作答记录"
@@ -99,7 +99,7 @@ watch(
               collection.label
             }}</span>
             <button
-              class="flex h-8 shrink-0 items-center rounded-lg bg-error/10 px-3 text-xs font-medium text-error transition-colors active:bg-error/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-40"
+              class="flex h-8 shrink-0 items-center rounded-lg bg-error/10 px-3 text-xs font-medium text-error transition-all duration-150 active:scale-[0.96] active:bg-error/15 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-40 dark:bg-error/15"
               type="button"
               :aria-label="`清空全部${collection.label}`"
               @click="requestCollectionClear(collection.source)"

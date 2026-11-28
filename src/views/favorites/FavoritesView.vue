@@ -15,7 +15,7 @@ import { formatCollectedTimeText } from '@/utils/browse/state'
 const pageConfig = {
   label: '收藏夹',
   emptyTitle: '暂无收藏',
-  emptyDescription: '练习时收藏的题目会出现在这里。',
+  emptyDescription: '练习时收藏的题目会出现在这里',
   icon: BookMarked,
 }
 
@@ -40,7 +40,9 @@ const {
 </script>
 
 <template>
-  <div class="min-h-dvh overflow-x-hidden bg-base-200/80 dark:bg-base-100">
+  <div
+    class="min-h-dvh overflow-x-hidden bg-base-200/80 bg-[radial-gradient(120%_18rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_8%,transparent)_0%,transparent_100%)] dark:bg-base-100 dark:bg-[radial-gradient(120%_18rem_at_50%_0%,color-mix(in_oklab,var(--color-primary)_12%,transparent)_0%,transparent_100%)]"
+  >
     <PageContainer>
       <section class="flex flex-col" :aria-busy="loading">
         <h1 class="sr-only">{{ pageConfig.label }}</h1>
@@ -51,7 +53,7 @@ const {
           class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1"
         >
           <div
-            class="inline-flex justify-self-start rounded-xl bg-base-100 p-1 dark:bg-base-200"
+            class="inline-flex justify-self-start rounded-xl bg-base-100/90 p-1 dark:bg-base-200/90"
             role="group"
             aria-label="分组方式"
           >
@@ -61,7 +63,7 @@ const {
                 { value: 'paper', label: '按题集' },
               ]"
               :key="mode.value"
-              class="flex h-7 items-center rounded-lg px-3 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-disabled:opacity-60"
+              class="flex h-7 items-center rounded-lg px-3 text-xs transition-all duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-disabled:opacity-60"
               :class="
                 groupMode === mode.value
                   ? 'bg-primary/12 font-semibold text-primary dark:bg-primary/18'
@@ -86,17 +88,52 @@ const {
 
         <p v-if="loading && items.length > 0" class="sr-only" role="status">正在加载列表</p>
 
-        <PagePlaceholder v-if="loading && items.length === 0" role="status" aria-live="polite">
-          <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-          <p class="text-xs font-medium text-base-content/55">正在加载…</p>
-        </PagePlaceholder>
+        <!-- 与真实列表同构的骨架占位 -->
+        <div
+          v-if="loading && items.length === 0"
+          role="status"
+          aria-live="polite"
+          aria-label="正在加载收藏列表…"
+          class="space-y-3"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span
+              class="h-9 w-36 animate-pulse rounded-xl bg-base-100/90 dark:bg-base-200/90"
+            ></span>
+            <span
+              class="h-9 w-24 animate-pulse rounded-xl bg-base-100/90 dark:bg-base-200/90"
+            ></span>
+          </div>
+          <div class="space-y-2.5">
+            <div
+              v-for="index in 4"
+              :key="index"
+              class="flex items-center gap-3 rounded-2xl bg-base-100 px-4 py-3 dark:bg-base-200"
+            >
+              <span
+                class="size-9 shrink-0 animate-pulse rounded-xl bg-base-200/80 dark:bg-base-300/60"
+              ></span>
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <span
+                  class="block h-3.5 w-36 animate-pulse rounded bg-base-200/80 dark:bg-base-300/60"
+                ></span>
+                <span
+                  class="block h-3 w-20 animate-pulse rounded bg-base-200/65 dark:bg-base-300/45"
+                ></span>
+              </div>
+              <span
+                class="h-6 w-12 animate-pulse rounded-lg bg-base-200/70 dark:bg-base-300/50"
+              ></span>
+            </div>
+          </div>
+        </div>
 
         <PagePlaceholder v-else-if="loadError && items.length === 0">
           <div class="w-full rounded-2xl bg-base-100 dark:bg-base-200">
             <EmptyState
               :icon="CircleAlert"
               tone="error"
-              title="加载失败"
+              title="收藏加载失败"
               description="请稍后重试"
               action-label="重试"
               embedded
@@ -121,12 +158,15 @@ const {
         <div v-else class="mt-3 space-y-2.5">
           <div
             v-if="loadError"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-error/10 px-3.5 py-2.5 text-xs text-error"
+            class="flex items-center justify-between gap-3 rounded-xl bg-error/10 px-4 py-2.5 text-xs font-medium text-error dark:bg-error/15"
             role="status"
           >
-            <span>更新失败，已保留原列表。</span>
+            <span class="flex min-w-0 flex-1 items-center gap-2">
+              <CircleAlert :size="15" class="shrink-0" aria-hidden="true" />
+              <span class="min-w-0 leading-snug">更新失败，已保留原列表</span>
+            </span>
             <button
-              class="min-h-7 rounded-lg bg-base-100 px-2.5 font-medium text-error dark:bg-base-200"
+              class="h-7 shrink-0 rounded-lg bg-base-100 px-3 text-xs font-medium text-error transition-all duration-150 active:scale-[0.96] active:opacity-80 dark:bg-base-200"
               type="button"
               @click="loadFavorites"
             >
@@ -136,13 +176,14 @@ const {
           <button
             v-for="item in items"
             :key="displayedGroupMode === 'paper' ? item.paperId : item.subjectId"
-            class="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-base-100 px-3.5 py-3 text-left transition-colors active:bg-base-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:bg-base-200 dark:active:bg-base-300/50"
+            class="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-base-100 px-4 py-3 text-left transition-all duration-150 active:scale-[0.99] active:bg-base-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:bg-base-200 dark:active:bg-base-300/50"
             type="button"
             :aria-label="`${displayedGroupMode === 'paper' ? item.paperName : item.subjectName}，${item.questionCount}题，开始练习`"
             @click="openPractice(item)"
           >
             <span
-              class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+              class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15"
+              aria-hidden="true"
             >
               <component :is="displayedGroupMode === 'paper' ? FileText : BookOpen" :size="16" />
             </span>
@@ -158,12 +199,12 @@ const {
             </span>
 
             <span
-              class="shrink-0 rounded-lg bg-primary/10 px-2 py-0.5 text-xs font-medium tabular-nums text-primary"
+              class="shrink-0 rounded-lg bg-primary/10 px-2 py-0.5 text-xs font-medium tabular-nums text-primary dark:bg-primary/15"
             >
               {{ item.questionCount }} 题
             </span>
 
-            <ChevronRight :size="15" class="shrink-0 text-base-content/30" />
+            <ChevronRight :size="15" class="shrink-0 text-base-content/30" aria-hidden="true" />
           </button>
         </div>
       </section>

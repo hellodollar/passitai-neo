@@ -173,7 +173,7 @@ async function scrollToCurrentQuestion() {
     </template>
     <template v-if="showSubmit" #footer>
       <button
-        class="flex h-10 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+        class="flex h-10 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
         type="button"
         :disabled="questions.length === 0"
         @click="emit('submit')"

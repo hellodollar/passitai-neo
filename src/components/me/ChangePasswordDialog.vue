@@ -155,7 +155,7 @@ async function submit() {
 
     <template #footer>
       <button
-        class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/75 transition-colors active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45 dark:active:bg-base-300/70"
+        class="flex h-10 flex-1 items-center justify-center rounded-xl bg-base-200/70 text-sm font-medium text-base-content/70 transition-all duration-150 active:scale-[0.98] active:bg-base-200 disabled:opacity-50 dark:bg-base-300/45 dark:active:bg-base-300/70"
         type="button"
         :disabled="submitting"
         @click="model = false"
@@ -163,13 +163,13 @@ async function submit() {
         取消
       </button>
       <button
-        class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+        class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
         type="submit"
         :form="formId"
         :disabled="submitting"
       >
         <span v-if="submitting" class="loading loading-spinner loading-xs"></span>
-        {{ submitting ? '保存中' : '保存' }}
+        {{ submitting ? '保存中…' : '保存' }}
       </button>
     </template>
   </BaseDialog>

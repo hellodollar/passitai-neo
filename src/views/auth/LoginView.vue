@@ -98,11 +98,11 @@ async function submit() {
       />
 
       <button
-        class="mt-1 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-50"
+        class="mt-1 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
         :disabled="auth.isLoading"
       >
         <span v-if="auth.isLoading" class="loading loading-spinner loading-xs"></span>
-        登录
+        {{ auth.isLoading ? '登录中…' : '登录' }}
       </button>
     </form>
 

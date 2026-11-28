@@ -122,7 +122,7 @@ function optionMarkerClasses(optionValue: string) {
     return 'bg-error text-error-content'
   }
 
-  return 'bg-base-100/70 text-base-content/40 dark:bg-base-300/40'
+  return 'bg-base-100/70 text-base-content/55 dark:bg-base-300/40'
 }
 </script>
 
@@ -164,8 +164,11 @@ function optionMarkerClasses(optionValue: string) {
       <button
         v-for="option in resolvedOptions"
         :key="option.value"
-        class="group flex min-h-[2.875rem] min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors"
-        :class="[optionClasses(option.value), answerRecord ? 'cursor-default' : '']"
+        class="group flex min-h-[2.875rem] min-w-0 items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-150"
+        :class="[
+          optionClasses(option.value),
+          answerRecord ? 'cursor-default' : 'active:scale-[0.99]',
+        ]"
         type="button"
         :aria-pressed="optionSelected(option.value)"
         @click="emit('toggle-option', option.value)"
@@ -197,7 +200,7 @@ function optionMarkerClasses(optionValue: string) {
 
     <button
       v-if="isMultipleQuestion && !answerRecord"
-      class="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-45"
+      class="mt-3 flex h-10 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-45"
       type="button"
       :disabled="!canSubmitAnswer"
       @click="emit('confirm-answer')"
@@ -209,7 +212,7 @@ function optionMarkerClasses(optionValue: string) {
   <section v-else class="grid gap-2.5 px-4 pt-3.5">
     <textarea
       :value="textAnswer"
-      class="min-h-[9rem] w-full resize-none rounded-xl border border-transparent bg-base-200/65 p-3.5 text-sm leading-relaxed text-base-content placeholder:text-base-content/40 transition-colors focus:border-primary/40 focus:bg-base-100 focus:outline-none disabled:opacity-70 dark:bg-base-200/85 dark:focus:bg-base-200"
+      class="min-h-[9rem] w-full resize-none rounded-xl border border-transparent bg-base-200/65 p-3.5 text-sm leading-relaxed text-base-content placeholder:text-base-content/30 transition-colors focus:border-primary/40 focus:bg-base-100 focus:outline-none disabled:opacity-70 dark:bg-base-200/85 dark:focus:bg-base-200"
       placeholder="在这里输入你的答案…"
       :disabled="Boolean(answerRecord)"
       @input="emit('update:textAnswer', ($event.target as HTMLTextAreaElement).value)"
@@ -217,7 +220,7 @@ function optionMarkerClasses(optionValue: string) {
 
     <button
       v-if="!answerRecord"
-      class="flex h-10 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-content transition-colors active:opacity-90 disabled:opacity-45"
+      class="flex h-10 w-full items-center justify-center rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-45"
       type="button"
       :disabled="!canSubmitAnswer"
       @click="emit('confirm-answer')"
