@@ -149,6 +149,7 @@ const summaryStats = computed(() => {
     const raw = values[stat.key]
     return {
       ...stat,
+      raw,
       isEmpty: raw === null,
       value: raw === null ? '—' : String(raw),
     }
@@ -499,22 +500,66 @@ onBeforeUnmount(cancelPendingRequests)
         <template v-if="activeTab === 'detail'">
           <div
             v-if="historyLoading && !activeEvaluation"
-            class="flex min-h-52 flex-col items-center justify-center gap-2 text-center"
+            class="space-y-3"
             role="status"
+            aria-label="正在加载评估诊断…"
           >
-            <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-            <p class="text-xs font-medium text-base-content/55">加载中…</p>
+            <div class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
+              <div class="bg-primary/[0.04] px-4 py-3.5 dark:bg-primary/[0.08]">
+                <div class="flex items-center justify-between">
+                  <span class="h-4 w-14 animate-pulse rounded bg-primary/10"></span>
+                  <span
+                    class="h-3.5 w-20 animate-pulse rounded bg-base-200 dark:bg-base-300/60"
+                  ></span>
+                </div>
+                <span class="mt-2.5 block h-11 w-24 animate-pulse rounded-xl bg-primary/10"></span>
+              </div>
+              <div
+                class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] py-3 dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
+              >
+                <div v-for="index in 4" :key="index" class="flex flex-col items-center gap-1.5">
+                  <span
+                    class="h-4 w-8 animate-pulse rounded bg-base-200 dark:bg-base-300/60"
+                  ></span>
+                  <span
+                    class="h-3 w-11 animate-pulse rounded bg-base-200/75 dark:bg-base-300/45"
+                  ></span>
+                </div>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-base-100 px-4 py-3.5 dark:bg-base-200">
+              <div class="mb-3 flex items-center gap-2">
+                <span class="size-7 animate-pulse rounded-lg bg-primary/10"></span>
+                <span class="h-4 w-16 animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+              </div>
+              <div class="space-y-3">
+                <div v-for="index in 4" :key="index" class="flex items-center justify-between">
+                  <span
+                    class="h-4 w-16 animate-pulse rounded bg-base-200 dark:bg-base-300/60"
+                  ></span>
+                  <span
+                    class="h-5 w-11 animate-pulse rounded-full bg-base-200/75 dark:bg-base-300/45"
+                  ></span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div
             v-else-if="historyError && !activeEvaluation"
-            class="flex min-h-52 flex-col items-center justify-center gap-2.5 text-center"
+            class="flex min-h-56 flex-col items-center justify-center gap-2.5 px-6 text-center"
             role="alert"
           >
-            <p class="text-xs font-medium text-error">加载失败</p>
+            <span
+              class="flex size-12 items-center justify-center rounded-2xl bg-error/10 text-error dark:bg-error/15"
+              aria-hidden="true"
+            >
+              <AlertTriangle :size="24" />
+            </span>
+            <p class="mt-0.5 text-sm font-medium text-base-content">评估记录加载失败</p>
             <button
               type="button"
-              class="h-8 rounded-lg bg-error/10 px-3 text-xs font-medium text-error active:bg-error/15"
+              class="mt-1 h-8 rounded-lg bg-error/10 px-3.5 text-xs font-medium text-error transition-colors active:bg-error/15"
               @click="loadHistory(1)"
             >
               重试
@@ -523,10 +568,18 @@ onBeforeUnmount(cancelPendingRequests)
 
           <div
             v-else-if="!activeEvaluation"
-            class="flex min-h-52 flex-col items-center justify-center gap-1.5 text-center"
+            class="flex min-h-56 flex-col items-center justify-center px-6 text-center"
           >
-            <p class="text-sm font-medium text-base-content">暂无评估</p>
-            <p class="text-xs text-base-content/55">开始评估，了解当前水平</p>
+            <span
+              class="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-primary/15"
+              aria-hidden="true"
+            >
+              <Sparkles :size="24" />
+            </span>
+            <p class="mt-3 text-sm font-medium text-base-content">暂无评估记录</p>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/55">
+              点击下方「开始评估」，生成本科目能力诊断与提分建议
+            </p>
           </div>
 
           <div v-else class="space-y-3">
@@ -562,29 +615,54 @@ onBeforeUnmount(cancelPendingRequests)
               </div>
 
               <div
-                class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] py-3 text-center dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
+                class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] text-center dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
               >
-                <div
-                  v-for="stat in summaryStats"
-                  :key="stat.key"
-                  class="flex min-w-0 flex-col items-center justify-center px-1"
-                >
-                  <span
-                    class="leading-none"
-                    :class="
-                      stat.isEmpty
-                        ? 'text-sm font-medium text-base-content/30'
-                        : 'text-base font-semibold tabular-nums text-base-content'
+                <template v-for="stat in summaryStats" :key="stat.key">
+                  <button
+                    v-if="stat.key === 'unresolvedMistakes' && stat.raw && stat.raw > 0"
+                    type="button"
+                    class="flex min-w-0 flex-col items-center justify-center px-1 py-3 transition-colors active:bg-base-200/60 dark:active:bg-base-300/45"
+                    aria-label="查看待纠错题目"
+                    @click="
+                      () => {
+                        model = false
+                        emit('open-mistakes')
+                      }
                     "
                   >
-                    {{ stat.value }}
-                  </span>
-                  <span
-                    class="mt-1.5 max-w-full truncate text-[11px] font-medium leading-none text-base-content/55"
-                  >
-                    {{ stat.label }}
-                  </span>
-                </div>
+                    <span class="text-base font-semibold leading-none tabular-nums text-primary">
+                      {{ stat.value }}
+                    </span>
+                    <span
+                      class="mt-1.5 inline-flex max-w-full items-center gap-0.5 text-[11px] font-medium leading-none text-base-content/55"
+                    >
+                      <span class="truncate">{{ stat.label }}</span>
+                      <ChevronRight
+                        :size="11"
+                        class="shrink-0 text-primary/70"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+                  <div v-else class="flex min-w-0 flex-col items-center justify-center px-1 py-3">
+                    <span
+                      class="leading-none"
+                      :class="
+                        stat.isEmpty
+                          ? 'text-sm font-medium text-base-content/30'
+                          : 'text-base font-semibold tabular-nums text-base-content'
+                      "
+                      :aria-label="stat.isEmpty ? '暂无数据' : undefined"
+                    >
+                      {{ stat.value }}
+                    </span>
+                    <span
+                      class="mt-1.5 max-w-full truncate text-[11px] font-medium leading-none text-base-content/55"
+                    >
+                      {{ stat.label }}
+                    </span>
+                  </div>
+                </template>
               </div>
 
               <div
@@ -611,7 +689,7 @@ onBeforeUnmount(cancelPendingRequests)
             <!-- 第二层：训练能力（显眼直出、不折叠、纯档位） -->
             <section
               v-if="trainingAbilityItems.length > 0"
-              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+              class="rounded-2xl bg-base-100 px-4 py-3.5 dark:bg-base-200"
             >
               <h4
                 class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
@@ -654,7 +732,7 @@ onBeforeUnmount(cancelPendingRequests)
             <!-- 第三层：待提升（所有薄弱表现集中置于下方） -->
             <section
               v-if="hasSymptoms"
-              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+              class="rounded-2xl bg-base-100 px-4 py-3.5 dark:bg-base-200"
             >
               <h4
                 class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
@@ -795,7 +873,7 @@ onBeforeUnmount(cancelPendingRequests)
             <!-- 第四层：下一步（对应症状的直接行动） -->
             <section
               v-if="sortedRecommendations.length > 0"
-              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+              class="rounded-2xl bg-base-100 px-4 py-3.5 dark:bg-base-200"
             >
               <h4
                 class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
@@ -889,7 +967,7 @@ onBeforeUnmount(cancelPendingRequests)
             <!-- 第五层：已掌握优势 -->
             <section
               v-if="activeEvaluation.diagnosis.strengths.length > 0"
-              class="rounded-2xl bg-base-100 px-3.5 py-3 dark:bg-base-200"
+              class="rounded-2xl bg-base-100 px-4 py-3.5 dark:bg-base-200"
             >
               <h4
                 class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
@@ -955,10 +1033,18 @@ onBeforeUnmount(cancelPendingRequests)
 
           <div
             v-else-if="historyItems.length === 0"
-            class="flex min-h-52 flex-col items-center justify-center gap-1.5 text-center"
+            class="flex min-h-56 flex-col items-center justify-center px-6 text-center"
           >
-            <p class="text-sm font-medium text-base-content">暂无评估记录</p>
-            <p class="text-xs text-base-content/55">评估结果自动保存</p>
+            <span
+              class="flex size-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/45 dark:bg-base-200"
+              aria-hidden="true"
+            >
+              <History :size="24" />
+            </span>
+            <p class="mt-3 text-sm font-medium text-base-content">暂无评估记录</p>
+            <p class="mt-1 text-xs leading-relaxed text-base-content/55">
+              每次评估结果都会自动保存在这里
+            </p>
           </div>
 
           <div v-else class="space-y-3">
@@ -969,7 +1055,7 @@ onBeforeUnmount(cancelPendingRequests)
                 v-for="(item, index) in historyItems"
                 :key="item.id"
                 type="button"
-                class="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
+                class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
                 :class="
                   activeEvaluation?.id === item.id ? 'bg-primary/[0.06] dark:bg-primary/10' : ''
                 "

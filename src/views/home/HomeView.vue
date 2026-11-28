@@ -48,16 +48,19 @@ const subjectOrder = ref<string[]>(initialBrowse.subjectOrder)
 const hiddenSubjectCodes = ref<Set<string>>(new Set(initialBrowse.hiddenSubjectCodes))
 const activeSubjectCode = ref(initialSelection.subjectCode)
 
-// 科目 chips 单行横滑，右侧渐隐提示是否还有未滑出的科目
+// 科目 chips 单行横滑，左右渐隐提示是否还有未滑出的科目
 const chipsRow = ref<HTMLElement | null>(null)
+const chipsCanScrollLeft = ref(false)
 const chipsCanScrollRight = ref(false)
 
 function updateChipsScrollHint() {
   const el = chipsRow.value
   if (!el) {
+    chipsCanScrollLeft.value = false
     chipsCanScrollRight.value = false
     return
   }
+  chipsCanScrollLeft.value = el.scrollLeft > 1
   chipsCanScrollRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
 }
 
@@ -225,7 +228,13 @@ watch(
     await nextTick()
     const row = chipsRow.value
     const selected = row?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (row && selected) row.scrollLeft = Math.max(0, selected.offsetLeft - row.offsetLeft - 16)
+    if (row && selected) {
+      const targetLeft = Math.max(
+        0,
+        selected.offsetLeft - row.offsetLeft - (row.clientWidth - selected.clientWidth) / 2,
+      )
+      row.scrollTo({ left: targetLeft, behavior: 'smooth' })
+    }
     updateChipsScrollHint()
   },
   { immediate: true },
@@ -262,10 +271,89 @@ watch(
 
         <NotificationStrip class="relative z-10" />
 
-        <PagePlaceholder v-if="examPlanLoading" role="status" aria-live="polite">
-          <span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-          <p class="text-xs font-medium text-base-content/55">正在加载…</p>
-        </PagePlaceholder>
+        <div
+          v-if="examPlanLoading"
+          role="status"
+          aria-live="polite"
+          aria-label="正在加载首页内容…"
+          class="space-y-3"
+        >
+          <!-- 与真实首页同构的骨架占位，避免加载完成时整页跳动 -->
+          <div class="rounded-2xl bg-base-100 px-4 py-3 dark:bg-base-200">
+            <div class="flex items-center justify-between gap-3">
+              <div class="space-y-2">
+                <span
+                  class="block h-4 w-32 animate-pulse rounded bg-base-200 dark:bg-base-300/70"
+                ></span>
+                <span
+                  class="block h-3 w-40 animate-pulse rounded bg-base-200/75 dark:bg-base-300/50"
+                ></span>
+              </div>
+              <span
+                class="h-4 w-20 animate-pulse rounded bg-base-200/80 dark:bg-base-300/60"
+              ></span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span
+              v-for="index in 3"
+              :key="index"
+              class="h-8 w-20 animate-pulse rounded-full bg-base-100/90 dark:bg-base-200/90"
+            ></span>
+            <span
+              class="ml-auto h-8 w-14 animate-pulse rounded-full bg-base-100/90 dark:bg-base-200/90"
+            ></span>
+          </div>
+
+          <div class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
+            <div class="bg-primary/[0.04] px-4 py-3.5 dark:bg-primary/[0.08]">
+              <div class="flex items-center justify-between">
+                <span class="h-3.5 w-14 animate-pulse rounded bg-primary/10"></span>
+                <span
+                  class="h-6 w-14 animate-pulse rounded-full bg-base-100/80 dark:bg-base-300/45"
+                ></span>
+              </div>
+              <div class="mt-2.5 flex items-end justify-between">
+                <span class="h-11 w-24 animate-pulse rounded-xl bg-primary/10"></span>
+                <span class="h-9 w-24 animate-pulse rounded-xl bg-primary/15"></span>
+              </div>
+            </div>
+            <div
+              class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] py-3 dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
+            >
+              <div v-for="index in 4" :key="index" class="flex flex-col items-center gap-1.5">
+                <span class="h-4 w-8 animate-pulse rounded bg-base-200 dark:bg-base-300/60"></span>
+                <span
+                  class="h-3 w-11 animate-pulse rounded bg-base-200/75 dark:bg-base-300/45"
+                ></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-base-100 px-4 py-3 dark:bg-base-200">
+            <div
+              class="h-12 w-full animate-pulse rounded-xl bg-base-200/70 dark:bg-base-300/45"
+            ></div>
+            <div
+              class="mt-3 space-y-3 border-t border-base-content/[0.06] pt-3 dark:border-base-content/[0.08]"
+            >
+              <div v-for="index in 3" :key="index" class="flex items-center gap-3">
+                <span
+                  class="size-9 shrink-0 animate-pulse rounded-xl bg-base-200/80 dark:bg-base-300/60"
+                ></span>
+                <div class="min-w-0 flex-1 space-y-1.5">
+                  <span
+                    class="block h-3.5 w-36 animate-pulse rounded bg-base-200/80 dark:bg-base-300/60"
+                  ></span>
+                  <span
+                    class="block h-3 w-20 animate-pulse rounded bg-base-200/65 dark:bg-base-300/45"
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <PagePlaceholder v-else-if="examPlanStore.error">
           <div class="w-full rounded-2xl bg-base-100 dark:bg-base-200">
@@ -314,7 +402,7 @@ watch(
                   <button
                     v-for="subject in visibleSubjects"
                     :key="subject.code"
-                    class="max-w-[9.5rem] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs transition-colors"
+                    class="max-w-[9.5rem] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-[0.97]"
                     :class="
                       activeSubject?.code === subject.code
                         ? 'bg-primary font-semibold text-primary-content'
@@ -328,6 +416,11 @@ watch(
                   </button>
                 </div>
                 <span
+                  v-if="chipsCanScrollLeft"
+                  class="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-base-200/95 via-base-200/70 to-transparent dark:from-base-100 dark:via-base-100/75"
+                  aria-hidden="true"
+                ></span>
+                <span
                   v-if="chipsCanScrollRight"
                   class="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-base-200/95 via-base-200/70 to-transparent dark:from-base-100 dark:via-base-100/75"
                   aria-hidden="true"
@@ -338,7 +431,7 @@ watch(
               </span>
 
               <button
-                class="flex h-8 shrink-0 items-center gap-1 rounded-full bg-base-100/90 px-2.5 text-xs font-medium text-base-content/70 transition-colors active:bg-base-200/60 dark:bg-base-200/90 dark:active:bg-base-300/50"
+                class="flex h-8 shrink-0 items-center gap-1 rounded-full bg-base-100/90 px-2.5 text-xs font-medium text-base-content/70 transition-all duration-150 active:scale-[0.96] active:bg-base-200/60 dark:bg-base-200/90 dark:active:bg-base-300/50"
                 type="button"
                 aria-label="科目管理"
                 @click="subjectManagerOpen = true"

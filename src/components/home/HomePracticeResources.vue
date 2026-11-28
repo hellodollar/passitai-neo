@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { LucideIcon } from '@lucide/vue'
-import { ChevronRight, Plus, Sparkles, Trash2 } from '@lucide/vue'
+import { ChevronRight, GraduationCap, Plus, Sparkles, Trash2 } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { fetchPracticeResources } from '@/api/practice'
@@ -268,12 +268,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section aria-label="练习题集" class="overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
-    <div
-      v-if="loading && !resources.length"
-      role="status"
-      aria-label="正在加载…"
-      class="px-3.5 py-3"
-    >
+    <div v-if="loading && !resources.length" role="status" aria-label="正在加载…" class="px-4 py-3">
       <div class="grid grid-cols-4 gap-1 rounded-xl bg-base-200/70 p-1 dark:bg-base-300/45">
         <div
           v-for="index in 4"
@@ -285,9 +280,9 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div
-        class="mt-3 space-y-2 border-t border-base-content/[0.06] pt-3 dark:border-base-content/[0.08]"
+        class="mt-3 divide-y divide-base-content/[0.06] border-t border-base-content/[0.06] pt-1 dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
       >
-        <div v-for="index in 3" :key="index" class="flex items-center gap-3 px-0.5 py-1.5">
+        <div v-for="index in 3" :key="index" class="flex items-center gap-3 py-3">
           <span
             class="size-9 shrink-0 animate-pulse rounded-xl bg-base-200/80 dark:bg-base-300/60"
           ></span>
@@ -308,7 +303,7 @@ onBeforeUnmount(() => {
       role="alert"
       class="flex items-center justify-between gap-3 px-4 py-4"
     >
-      <p class="text-sm font-medium text-error">加载失败</p>
+      <p class="text-sm font-medium text-error">练习题集加载失败</p>
       <button
         class="rounded-lg bg-error/10 px-3 py-1.5 text-xs font-medium text-error transition-colors active:bg-error/15"
         type="button"
@@ -318,12 +313,30 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div v-else-if="!resources.length" class="px-4 py-10 text-center text-xs text-base-content/55">
-      {{ examType === 'practical' ? '实践考核科目，暂不开放线上练习' : '暂无练习内容' }}
+    <div
+      v-else-if="!resources.length"
+      class="flex flex-col items-center justify-center px-6 py-10 text-center"
+    >
+      <span
+        class="flex size-12 items-center justify-center rounded-2xl bg-base-200/75 text-base-content/55 dark:bg-base-300/50"
+        aria-hidden="true"
+      >
+        <GraduationCap :size="24" />
+      </span>
+      <p class="mt-3 text-sm font-medium text-base-content">
+        {{ examType === 'practical' ? '实践考核科目' : '暂无练习内容' }}
+      </p>
+      <p class="mt-1 text-xs leading-relaxed text-base-content/55">
+        {{
+          examType === 'practical'
+            ? '暂不开放线上刷题，可切换上方其他笔试科目'
+            : '该科目暂未配置题集，请稍后再试'
+        }}
+      </p>
     </div>
 
     <template v-else>
-      <div class="px-3.5 pb-2.5 pt-3">
+      <div class="px-4 pb-2.5 pt-3">
         <div
           class="grid grid-cols-4 gap-1 rounded-xl bg-base-200/70 p-1 dark:bg-base-300/45"
           role="tablist"
@@ -332,7 +345,7 @@ onBeforeUnmount(() => {
           <button
             v-for="resource in resources"
             :key="resource.id"
-            class="flex min-w-0 flex-col items-center justify-center rounded-lg px-1 py-2 text-center transition-colors"
+            class="flex min-w-0 flex-col items-center justify-center rounded-lg px-1 py-2 text-center transition-all duration-150 active:scale-[0.97]"
             :class="
               activeResource?.id === resource.id
                 ? 'bg-base-100 text-base-content dark:bg-base-200'
@@ -349,7 +362,7 @@ onBeforeUnmount(() => {
               :class="
                 activeResource?.id === resource.id
                   ? resourceStyleMap[resource.type].activeIconClass
-                  : 'text-base-content/45'
+                  : 'text-base-content/55'
               "
               aria-hidden="true"
             />
@@ -364,14 +377,14 @@ onBeforeUnmount(() => {
       </div>
 
       <div
-        class="mx-3.5 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
+        class="mx-4 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
         aria-hidden="true"
       ></div>
 
       <!-- AI 补强分类操作条 -->
       <div
-        v-if="activeResource?.type === 'aiEnhance'"
-        class="flex items-center justify-between gap-2 border-b border-base-content/[0.06] px-3.5 py-2.5 dark:border-base-content/[0.08]"
+        v-if="activeResource?.type === 'aiEnhance' && activeResource.list.length > 0"
+        class="flex items-center justify-between gap-2 border-b border-base-content/[0.06] px-4 py-2.5 dark:border-base-content/[0.08]"
       >
         <p class="min-w-0 truncate text-xs text-base-content/55">
           按薄弱考点与错题智能组卷，最多保留 10 份
@@ -391,11 +404,11 @@ onBeforeUnmount(() => {
           <span
             v-if="index > 0"
             aria-hidden="true"
-            class="pointer-events-none absolute left-[3.875rem] right-3.5 top-0 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
+            class="pointer-events-none absolute left-16 right-4 top-0 h-px bg-base-content/[0.06] dark:bg-base-content/[0.08]"
           ></span>
           <div class="flex min-w-0 items-center">
             <button
-              class="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
+              class="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
               :class="
                 activeResource.type === 'aiEnhance' && paper.sourceType === 'ai' ? 'pr-2' : ''
               "
@@ -424,10 +437,13 @@ onBeforeUnmount(() => {
                     {{ trainingMasteryLabels[getPaperProgress(paper.id)!.level] }}
                   </span>
                   <span class="tabular-nums text-base-content/55">
-                    <span
-                      :class="getAnsweredCount(paper) > 0 ? 'font-medium text-base-content' : ''"
-                      >{{ getAnsweredCount(paper) }}</span
-                    >/{{ paper.questionCount }} 题
+                    <template v-if="getAnsweredCount(paper) > 0">
+                      <span class="font-medium text-base-content">{{
+                        getAnsweredCount(paper)
+                      }}</span
+                      >/{{ paper.questionCount }} 题
+                    </template>
+                    <template v-else>{{ paper.questionCount }} 题</template>
                   </span>
                   <span
                     v-if="getPaperProgress(paper.id)?.completedRounds"
@@ -466,7 +482,7 @@ onBeforeUnmount(() => {
             <button
               v-if="activeResource.type === 'aiEnhance' && paper.sourceType === 'ai'"
               type="button"
-              class="mr-2.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-base-content/45 transition-colors hover:text-error active:bg-error/10 active:text-error"
+              class="mr-3 flex size-8 shrink-0 items-center justify-center rounded-lg text-base-content/45 transition-colors hover:text-error active:bg-error/10 active:text-error"
               :aria-label="`删除补强卷 ${paper.name}`"
               @click="deleteTarget = paper"
             >
@@ -476,18 +492,39 @@ onBeforeUnmount(() => {
         </li>
       </ul>
 
-      <div v-else class="px-4 py-10 text-center text-xs text-base-content/55">
-        <p>
-          {{ activeResource?.type === 'aiEnhance' ? '暂无 AI 补强卷' : '当前分类暂无可练习题集' }}
+      <div v-else class="flex flex-col items-center justify-center px-6 py-9 text-center">
+        <span
+          class="flex size-12 items-center justify-center rounded-2xl"
+          :class="
+            activeResource
+              ? resourceStyleMap[activeResource.type].tileClass
+              : 'bg-base-200/75 text-base-content/55 dark:bg-base-300/50'
+          "
+          aria-hidden="true"
+        >
+          <component
+            :is="activeResource ? resourceStyleMap[activeResource.type].icon : Sparkles"
+            :size="24"
+          />
+        </span>
+        <p class="mt-3 text-sm font-medium text-base-content">
+          {{ activeResource?.type === 'aiEnhance' ? '暂无定制补强卷' : '当前分类暂无题集' }}
+        </p>
+        <p class="mt-1 text-xs leading-relaxed text-base-content/55">
+          {{
+            activeResource?.type === 'aiEnhance'
+              ? '根据薄弱考点与错题智能抽题，一键生成专属练习'
+              : '可切换上方其他练习类型继续刷题'
+          }}
         </p>
         <button
           v-if="activeResource?.type === 'aiEnhance'"
           type="button"
-          class="mt-3 inline-flex h-8 items-center gap-1 rounded-lg bg-ai/10 px-3.5 text-xs font-medium text-ai transition-colors active:bg-ai/15 dark:bg-ai/15"
+          class="mt-3.5 inline-flex h-9 items-center gap-1.5 rounded-xl bg-ai/10 px-4 text-xs font-semibold text-ai transition-all duration-150 active:scale-[0.97] active:bg-ai/15 dark:bg-ai/15"
           @click="generatePopupOpen = true"
         >
           <Sparkles :size="14" aria-hidden="true" />
-          一键生成补强卷
+          生成补强卷
         </button>
       </div>
     </template>

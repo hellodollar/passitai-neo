@@ -60,7 +60,7 @@ const examDateText = computed(() =>
   <button
     type="button"
     aria-label="调整报考专业与考试计划"
-    class="flex w-full items-center justify-between gap-3 rounded-2xl bg-base-100/90 px-4 py-3 text-left transition-colors active:bg-base-200/70 dark:bg-base-200/95 dark:active:bg-base-300/60"
+    class="flex w-full items-center justify-between gap-3 rounded-2xl bg-base-100/90 px-4 py-3 text-left transition-all duration-150 active:scale-[0.99] active:bg-base-200/70 dark:bg-base-200/95 dark:active:bg-base-300/60"
     @click="emit('edit-exam-plan')"
   >
     <div class="min-w-0 flex-1">
