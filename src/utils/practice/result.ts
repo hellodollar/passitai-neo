@@ -20,10 +20,11 @@ function questionStatus(
   item: PaperQuestion,
   userAnswer: string,
   subjectiveGraded: boolean,
+  hasQuestionGrading: boolean,
 ): PracticeResultQuestionStatus {
   if (!userAnswer) return 'unanswered'
   if (!isChoiceQuestionType(item.type) || !item.correctAnswer) {
-    return subjectiveGraded ? 'graded' : 'pending'
+    return subjectiveGraded || hasQuestionGrading ? 'graded' : 'pending'
   }
   return isAnswerCorrect(
     { questionId: item.id, text: userAnswer, values: [userAnswer] },
@@ -54,6 +55,7 @@ export function buildSubmissionResult(
       index += 1
       const answer = submission.userAnswers[item.id]
       const userAnswer = Array.isArray(answer) ? answer.join('、') : (answer ?? '')
+      const subjectiveGrading = submission.subjectiveGrading?.[item.id]
       return {
         id: item.id,
         index,
@@ -63,7 +65,8 @@ export function buildSubmissionResult(
         userAnswer,
         correctAnswer: item.correctAnswer,
         explanation: item.explanation ?? undefined,
-        status: questionStatus(item, userAnswer, subjectiveGraded),
+        status: questionStatus(item, userAnswer, subjectiveGraded, Boolean(subjectiveGrading)),
+        subjectiveGrading,
       }
     }),
   )

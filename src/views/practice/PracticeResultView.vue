@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, ClipboardCheck, Clock3, TrendingUp } from '@lucide/vue'
+import {
+  AlertTriangle,
+  CircleAlert,
+  CircleCheck,
+  ClipboardCheck,
+  Clock3,
+  TrendingUp,
+} from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -9,7 +16,13 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import PracticeResultQuestionPopup from '@/components/practice/PracticeResultQuestionPopup.vue'
 import SubjectEvaluationPopup from '@/components/subject-profile/SubjectEvaluationPopup.vue'
 import { usePracticeResult } from '@/composables/usePracticeResult'
-import { RESULT_STATUS_LABELS, SUBJECTIVE_SELF_GRADE_OPTIONS } from '@/constants/practice'
+import {
+  RESULT_STATUS_LABELS,
+  SUBJECTIVE_GRADING_POINT_BADGE_CLASSES,
+  SUBJECTIVE_GRADING_POINT_LABELS,
+  SUBJECTIVE_GRADING_REASON_MESSAGES,
+  SUBJECTIVE_SELF_GRADE_OPTIONS,
+} from '@/constants/practice'
 import { questionTypeLabels } from '@/generated/domain-values'
 import { useAuthStore } from '@/stores/auth'
 import type {
@@ -46,6 +59,7 @@ const {
 const selectedQuestion = ref<PracticeResultQuestion | null>(null)
 const resultFilter = ref<'all' | 'review'>('all')
 const selfGradeRatings = ref<Record<string, SubjectiveSelfGradeRating>>({})
+const showSelfGradeAdjust = ref(false)
 const evaluationPopupOpen = ref(false)
 const latestEvaluation = ref<UserSubjectEvaluation | null>(null)
 const evaluatingSubject = ref(false)
@@ -54,11 +68,33 @@ const hasGradedQuestions = computed(() =>
   Boolean(result.value && result.value.correctCount + result.value.wrongCount > 0),
 )
 
-/** 本次交卷已作答的主观题，可提交三档自评 */
-const answeredSubjectiveQuestions = computed(() =>
+/** 本次交卷已作答或已有服务端自动判分明细的主观题 */
+const subjectiveDisplayQuestions = computed(() =>
   (result.value?.questions ?? []).filter(
-    (question) => !isChoiceQuestionType(question.questionType) && Boolean(question.userAnswer),
+    (question) =>
+      !isChoiceQuestionType(question.questionType) &&
+      (Boolean(question.userAnswer) || Boolean(question.subjectiveGrading)),
   ),
+)
+
+/** 本次交卷已作答的主观题，可用于可选微调评分 */
+const answeredSubjectiveQuestions = computed(() =>
+  subjectiveDisplayQuestions.value.filter((question) => Boolean(question.userAnswer)),
+)
+
+const hasAutoSubjectiveGrading = computed(() =>
+  subjectiveDisplayQuestions.value.some((question) => Boolean(question.subjectiveGrading)),
+)
+
+const hasPendingQuestions = computed(() =>
+  (result.value?.questions ?? []).some((question) => question.status === 'pending'),
+)
+
+/** 服务端已自动判分时默认折叠人工微调，历史未判分记录则默认展开自评 */
+const showSelfGradePanel = computed(
+  () =>
+    answeredSubjectiveQuestions.value.length > 0 &&
+    (showSelfGradeAdjust.value || result.value?.subjectiveScore === null),
 )
 
 const ratedSubjectiveCount = computed(
@@ -161,7 +197,10 @@ async function handleSubmitSelfGrade() {
   }
   if (Object.keys(ratings).length === 0) return
   const ok = await submitSelfGrade(ratings)
-  if (ok) showSuccessToast('主观题自评已提交，得分与科目画像已更新')
+  if (ok) {
+    showSelfGradeAdjust.value = false
+    showSuccessToast('主观评分已更新，得分与科目画像已同步')
+  }
 }
 
 async function evaluateAfterPractice() {
@@ -204,6 +243,7 @@ watch(
     selectedQuestion.value = null
     resultFilter.value = 'all'
     selfGradeRatings.value = {}
+    showSelfGradeAdjust.value = false
     evaluationPopupOpen.value = false
     latestEvaluation.value = null
   },
@@ -375,9 +415,9 @@ watch(
           </div>
         </section>
 
-        <!-- 主观题三档自评 -->
+        <!-- 主观题自动判分与可选微调评分 -->
         <section
-          v-if="answeredSubjectiveQuestions.length > 0"
+          v-if="subjectiveDisplayQuestions.length > 0"
           class="mt-3 overflow-hidden rounded-2xl bg-base-100 p-4 dark:bg-base-200"
         >
           <div class="flex items-start justify-between gap-2">
@@ -389,13 +429,34 @@ watch(
                 <ClipboardCheck :size="15" />
               </span>
               <div class="min-w-0">
-                <h2 class="text-[15px] font-semibold leading-tight tracking-tight">主观题自评</h2>
+                <h2 class="text-[15px] font-semibold leading-tight tracking-tight">
+                  {{
+                    hasAutoSubjectiveGrading || result.subjectiveScore !== null
+                      ? '主观题判分'
+                      : '主观题自评'
+                  }}
+                </h2>
                 <p class="mt-0.5 text-xs leading-snug text-base-content/55">
-                  对照参考答案评分，提交后自动计算总分并更新科目画像
+                  {{
+                    result.subjectiveScore !== null
+                      ? '已按采分点自动判分，如有异议可微调评分'
+                      : '对照参考答案评分，提交后自动计算总分并更新科目画像'
+                  }}
                 </p>
               </div>
             </div>
-            <span class="shrink-0 text-xs font-medium tabular-nums text-base-content/55">
+            <button
+              v-if="result.subjectiveScore !== null && answeredSubjectiveQuestions.length > 0"
+              type="button"
+              class="shrink-0 rounded-lg bg-base-200/75 px-2.5 py-1 text-xs font-medium text-base-content/70 transition-all duration-150 active:scale-[0.97] active:bg-base-200 dark:bg-base-300/50"
+              @click="showSelfGradeAdjust = !showSelfGradeAdjust"
+            >
+              {{ showSelfGradeAdjust ? '收起微调' : '微调主观评分' }}
+            </button>
+            <span
+              v-else-if="answeredSubjectiveQuestions.length > 0"
+              class="shrink-0 text-xs font-medium tabular-nums text-base-content/55"
+            >
               {{ ratedSubjectiveCount }}/{{ answeredSubjectiveQuestions.length }}
             </span>
           </div>
@@ -409,7 +470,7 @@ watch(
 
           <div class="mt-3 space-y-3">
             <article
-              v-for="question in answeredSubjectiveQuestions"
+              v-for="question in subjectiveDisplayQuestions"
               :key="question.id"
               class="rounded-xl bg-base-200/65 p-3 dark:bg-base-300/45"
             >
@@ -417,23 +478,62 @@ watch(
                 <span class="text-xs font-medium text-base-content/55">
                   第 {{ question.index }} 题 · {{ questionTypeLabels[question.questionType] }}
                 </span>
-                <button
-                  type="button"
-                  class="text-xs font-medium text-primary active:opacity-75"
-                  @click="selectedQuestion = question"
-                >
-                  看解析
-                </button>
+                <div class="flex shrink-0 items-center gap-2.5">
+                  <span
+                    v-if="question.subjectiveGrading"
+                    class="text-xs font-semibold tabular-nums text-primary"
+                  >
+                    {{ question.subjectiveGrading.score }}/{{ question.subjectiveGrading.maxScore }}
+                    分
+                  </span>
+                  <button
+                    type="button"
+                    class="text-xs font-medium text-primary active:opacity-75"
+                    @click="selectedQuestion = question"
+                  >
+                    看解析
+                  </button>
+                </div>
               </div>
               <p class="mt-1.5 line-clamp-2 text-sm font-medium leading-snug text-base-content">
                 {{ question.title }}
               </p>
+
+              <!-- 异常原因提示 -->
+              <p
+                v-if="question.subjectiveGrading?.reason"
+                class="mt-2 flex items-center gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs leading-snug text-warning dark:bg-warning/15"
+              >
+                <AlertTriangle :size="14" class="shrink-0" aria-hidden="true" />
+                <span>{{
+                  SUBJECTIVE_GRADING_REASON_MESSAGES[question.subjectiveGrading.reason]
+                }}</span>
+              </p>
+
+              <!-- 采分点命中徽标 -->
+              <div
+                v-if="question.subjectiveGrading && question.subjectiveGrading.points.length > 0"
+                class="mt-2 flex flex-wrap gap-1.5"
+              >
+                <span
+                  v-for="point in question.subjectiveGrading.points"
+                  :key="point.id"
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                  :class="SUBJECTIVE_GRADING_POINT_BADGE_CLASSES[point.status]"
+                >
+                  <span>{{ point.label }}</span>
+                  <span class="text-[11px] opacity-75">{{
+                    SUBJECTIVE_GRADING_POINT_LABELS[point.status]
+                  }}</span>
+                </span>
+              </div>
+
               <div
                 class="mt-2 space-y-1 rounded-lg bg-base-100/80 px-2.5 py-2 text-xs leading-relaxed dark:bg-base-200/80"
               >
-                <p class="text-base-content/70">
+                <p :class="question.userAnswer ? 'text-base-content/70' : 'text-base-content/30'">
                   <span class="font-medium text-base-content/55">我的答案：</span
-                  >{{ question.userAnswer }}
+                  >{{ question.userAnswer || '未作答' }}
                 </p>
                 <p class="text-success">
                   <span class="font-medium text-base-content/55">参考答案：</span
@@ -441,9 +541,10 @@ watch(
                 </p>
               </div>
               <div
+                v-if="showSelfGradePanel && question.userAnswer"
                 class="mt-2.5 grid grid-cols-3 gap-1.5"
                 role="radiogroup"
-                :aria-label="`第 ${question.index} 题自评`"
+                :aria-label="`第 ${question.index} 题评分微调`"
               >
                 <button
                   v-for="option in SUBJECTIVE_SELF_GRADE_OPTIONS"
@@ -466,42 +567,44 @@ watch(
             </article>
           </div>
 
-          <p
-            v-if="subjectiveScorePreview"
-            class="mt-2.5 flex items-center justify-between text-xs tabular-nums text-base-content/70"
-          >
-            <span>预计主观得分 {{ subjectiveScorePreview.subjectiveScore }} 分</span>
-            <span
-              v-if="subjectiveScorePreview.totalScore !== null"
-              class="font-medium text-primary"
+          <template v-if="showSelfGradePanel">
+            <p
+              v-if="subjectiveScorePreview"
+              class="mt-2.5 flex items-center justify-between text-xs tabular-nums text-base-content/70"
             >
-              预计总分 {{ subjectiveScorePreview.totalScore }} 分
-            </span>
-          </p>
+              <span>预计主观得分 {{ subjectiveScorePreview.subjectiveScore }} 分</span>
+              <span
+                v-if="subjectiveScorePreview.totalScore !== null"
+                class="font-medium text-primary"
+              >
+                预计总分 {{ subjectiveScorePreview.totalScore }} 分
+              </span>
+            </p>
 
-          <p v-if="selfGradeError" role="alert" class="mt-2.5 text-xs font-medium text-error">
-            {{ selfGradeError }}
-          </p>
+            <p v-if="selfGradeError" role="alert" class="mt-2.5 text-xs font-medium text-error">
+              {{ selfGradeError }}
+            </p>
 
-          <button
-            type="button"
-            class="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
-            :disabled="submittingSelfGrade || ratedSubjectiveCount === 0"
-            @click="handleSubmitSelfGrade"
-          >
-            <span
-              v-if="submittingSelfGrade"
-              class="loading loading-spinner loading-xs"
-              aria-hidden="true"
-            ></span>
-            {{
-              submittingSelfGrade
-                ? '提交中…'
-                : result.subjectiveScore !== null
-                  ? '更新主观题自评'
-                  : '提交主观题自评'
-            }}
-          </button>
+            <button
+              type="button"
+              class="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary text-sm font-medium text-primary-content transition-all duration-150 active:scale-[0.98] active:opacity-90 disabled:opacity-50"
+              :disabled="submittingSelfGrade || ratedSubjectiveCount === 0"
+              @click="handleSubmitSelfGrade"
+            >
+              <span
+                v-if="submittingSelfGrade"
+                class="loading loading-spinner loading-xs"
+                aria-hidden="true"
+              ></span>
+              {{
+                submittingSelfGrade
+                  ? '提交中…'
+                  : result.subjectiveScore !== null
+                    ? '确认微调评分'
+                    : '提交主观题自评'
+              }}
+            </button>
+          </template>
         </section>
 
         <section class="mt-3 overflow-hidden rounded-2xl bg-base-100 dark:bg-base-200">
@@ -556,14 +659,14 @@ watch(
             <span class="flex items-center gap-1.5 text-base-content/55">
               <span class="size-1.5 rounded-full border border-base-300 bg-base-100"></span>未答
             </span>
-            <span class="flex items-center gap-1.5 text-base-content/55">
-              <span class="size-1.5 rounded-full bg-secondary"></span>待自评
+            <span v-if="hasPendingQuestions" class="flex items-center gap-1.5 text-base-content/55">
+              <span class="size-1.5 rounded-full bg-secondary"></span>待评分
             </span>
             <span
-              v-if="result.subjectiveScore !== null"
+              v-if="result.subjectiveScore !== null || hasAutoSubjectiveGrading"
               class="flex items-center gap-1.5 text-base-content/55"
             >
-              <span class="size-1.5 rounded-full bg-primary"></span>已自评
+              <span class="size-1.5 rounded-full bg-primary"></span>已判分
             </span>
           </div>
 

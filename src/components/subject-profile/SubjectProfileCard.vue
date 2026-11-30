@@ -61,8 +61,7 @@ const summaryStats = computed(() => {
     todayAnswered: recentVolume.value?.todayAnswered ?? null,
     unresolvedMistakes: profile.value?.unresolvedMistakes ?? null,
     weeklyAnswered: recentVolume.value?.weeklyAnswered ?? null,
-    // 现有接口没有近 7 日的实际错答题数，不从总题数减正确数推算。
-    weeklyMistakes: null,
+    improvementCount: profile.value?.latestEvaluation?.gapCount ?? null,
   }
   return SUBJECT_PRACTICE_STATS.map((stat) => {
     const raw = values[stat.key]

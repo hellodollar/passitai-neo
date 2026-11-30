@@ -293,11 +293,11 @@ Neo 和 Desktop 的报考省份按此顺序展示：北京（`110000`）、上�
 ### 练习资源
 
 `GET /api/practice/resources?subjectCode=GD-13811-test` 返回指定科目的启用模板及其题集，按 `sort` 升序、同序按 `id` 排列。
-科目必须启用、开考且未删除，无可用模板返回 `[]`。每条模板返回 `id`、`name`、`type`、`list`。
+科目必须启用、开考且未删除（实践考核或未开考科目返回 `[]`）；对已启用且开考的笔试科目，服务端默认始终返回固定四类训练槽位（`baseline` → `pastExams` → `mockExams` → `aiEnhance`），尚未落库或未配置题集的槽位以空占位 `list: []` 返回，仅后台显式将某槽位设为 `disabled` 时才省略。每条模板返回 `id`、`name`、`type`、`list`。
 `type` 取 `baseline`、`mockExams`、`pastExams` 或 `aiEnhance`，供业务判断。Neo 使用 `name` 展示模板名称。
 模板下的题集沿用题集自身的分类。
-`list` 按管理端配置顺序返回仍可用的同科目公开题集，使用题集详情的基础字段（含 `questionCount`）。未编排或无可用题集时为 `[]`。
-`aiEnhance` 槽位会自动并入当前用户在该科目下的启用私有 AI 补强题集（`papers.ownerId = userId` 且 `sourceType = 'ai'`，按创建时间倒序置于列表前列）；若科目未配置公共 `aiEnhance` 槽位但用户已有私有 AI 补强卷，服务端也会自动返回 `aiEnhance` 槽位。
+`list` 按管理端配置顺序返回仍可用的同科目公开题集，使用题集详情的基础字段（含 `questionCount`）；其中 `pastExams` 槽位不设 10 份数量上限，完整返回已挂载的 2020 年及以后全部可用真题（通常按考期倒序）。未编排或无可用题集时为 `[]`。
+`aiEnhance` 槽位会自动并入当前用户在该科目下的启用私有 AI 补强题集（`papers.ownerId = userId` 且 `sourceType = 'ai'`，按创建时间倒序置于列表前列）。
 接口仅返回题集列表，不返回题目答案。旧 `/api/practice/templates` 已移除。
 
 ### 刷题设置
@@ -333,13 +333,13 @@ interface SubmitPracticePaperBody {
 ```
 
 服务端只接受当前用户可读取的启用题集（且所属科目启用并开考），校验每道答案对应题集内的有效题目及选项。
-每次新交卷都在 `0015 user_practice_records` 创建一条已交卷记录，即时完成**客观题（单选 / 多选 / 判断）**自动判分与统计固化，并同步重算当前用户在该科目的个人画像（`0016 user_subject_profiles`）：
+每次新交卷都在 `0015 user_practice_records` 创建一条已交卷记录，即时完成**客观题（单选 / 多选 / 判断）与主观题（名词解释 / 简答 / 论述，纯本地零 AI 采分点引擎）**自动判分与统计固化，并同步重算当前用户在该科目的个人画像（`0016 user_subject_profiles`）：
 - `objectiveScore`：当所有客观题分组都配置了 `perScore` 时按题累加（支持小数分），否则为 `null`；
-- `subjectiveScore`：主观题（名词解释 / 简答 / 论述）交卷时暂不评分，为 `null`；
-- `score`：纯客观题集直接等于 `objectiveScore`；含主观题的题集未评完前为 `null`。
+- `subjectiveScore`：纯客观题集为 `null`；含主观题的题集交卷即由本地采分点引擎（优先读取 `questions.gradingRubric`，为空时按 `correctAnswer` 自动拆解要点、防抄题干/乱填与 0.5 分步长计分，支持选答题 `answerCount` 封顶）实时产出 `subjectiveScore`；
+- `score`：纯客观题集等于 `objectiveScore`；含主观题的题集直接等于 `objectiveScore + subjectiveScore`（无 `perScore` 时按 `100 / 总题数` 均分折算）。
 
 相同 `submissionId`、题集、用户及答案的重试返回同一记录，不重复写入；答案对象的字段顺序、多选答案顺序不影响重试判定。同 ID 对应其他作答时返回 HTTP `409`。请求校验失败不创建记录。
-`POST` 返回 HTTP `201`，`GET /api/practice/papers/:paperId/submissions/:submissionId` 返回单次交卷详情：
+`POST` 返回 HTTP `201`，`GET /api/practice/papers/:paperId/submissions/:submissionId` 返回单次交卷详情（含客观与主观自动判分结果及每道主观题采分点命中明细 `subjectiveGrading`）：
 
 ```ts
 interface PracticeSubmission {
@@ -355,14 +355,31 @@ interface PracticeSubmission {
   objectiveScore: number | null
   subjectiveScore: number | null
   score: number | null
+  subjectiveGrading?: Record<string, {
+    score: number
+    maxScore: number
+    rate: number
+    rubricSource: 'rubric' | 'fallback'
+    hitCount: number
+    totalPoints: number
+    points: Array<{
+      id: string
+      label: string
+      weight: number
+      status: 'full' | 'partial' | 'miss'
+      scoreRatio: number
+      matchedBy: 'alias' | 'keyword' | 'bigram' | 'none'
+    }>
+    reason?: 'empty' | 'too_short' | 'copied_stem' | 'gibberish'
+  }>
   durationSeconds: number | null
   createdAt: string
 }
 ```
 
-`GET /api/practice/records` 分页返回当前用户的历史交卷摘要（支持 `subjectCode / paperId / page / limit`，默认 `limit=20`、最大 `50`），返回 `{ items, total }`，每条为不含 `userAnswers` 的 `PracticeSubmission` 摘要字段，按交卷时间倒序排列。
+`GET /api/practice/records` 分页返回当前用户的历史交卷摘要（支持 `subjectCode / paperId / page / limit`，默认 `limit=20`、最大 `50`），返回 `{ items, total }`，每条为不含 `userAnswers` 与 `subjectiveGrading` 的 `PracticeSubmission` 摘要字段，按交卷时间倒序排列。
 
-`PUT /api/practice/papers/:paperId/submissions/:submissionId/subjective-self-grade` 用于含主观题（名词解释 / 简答 / 论述）题集交卷后的**三档主观自评打分**（可幂等复评）：
+`PUT /api/practice/papers/:paperId/submissions/:submissionId/subjective-self-grade` 作为含主观题题集交卷后的**可选人工微调主观评分**兜底接口（若用户对自动判分结果有异议，可按三档手动覆盖重算，幂等）：
 
 ```ts
 interface SubjectiveSelfGradeBody {
@@ -423,8 +440,8 @@ interface UserSubjectProfile {
     totalPapers: number
     avgScore: number | null
     score: number // 槽位实测卷面均分（0–100）
-    level: TrainingMasteryLevel // 分数文字档位：weak / aware / familiar / mastered
-    met: boolean // 槽位已全部至少完成 1 遍且均分 ≥ 85
+    level: TrainingMasteryLevel // 分数文字档位（60/75/88 + 样本覆盖护栏）：weak / aware / familiar / mastered
+    met: boolean // 槽位已全部至少完成 1 遍且均分 ≥ 88
     papers: Array<{
       paperId: string
       paperName: string
@@ -484,8 +501,8 @@ interface UserSubjectEvaluation {
   confidence: 'low' | 'medium' | 'high'
   diagnosis: {
     summary?: string
-    strengths: Array<{ code: string; title: string; detail: string; pointKeys?: string[] }>
-    gaps: Array<{
+    strengths: Array<{ code: string; title: string; detail: string; pointKeys?: string[] }> // 当前阶段统一返回 []（客户端不展示底部已掌握区块）
+    gaps: Array<{ // 精炼高信号风险点（最多 5 条）
       code:
         | 'point_weak'
         | 'question_type_weak'
@@ -533,6 +550,7 @@ interface UserSubjectEvaluation {
     unresolvedMistakes: number
     highFrequencyCoverage: number
     masteryLevel?: TrainingMasteryLevel
+    paperStructureLevel?: TrainingMasteryLevel // 主/客观结构项掌握档位（含 ≥20 客观 + 主观最小样本护栏）
     slotScores?: Partial<Record<PracticeResourceType, number>>
     slotLevels?: Partial<Record<PracticeResourceType, TrainingMasteryLevel>>
     subjectProfileGeneratedAt?: string | null

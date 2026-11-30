@@ -205,6 +205,7 @@ test('Quick Score 评估快照与错题特征画像字段完整透传', async ()
       unresolvedMistakes: 8,
       highFrequencyCoverage: 0.72,
       masteryLevel: 'familiar',
+      paperStructureLevel: 'aware',
       slotScores: { baseline: 80, pastExams: 72, mockExams: 68, aiEnhance: 60 },
       slotLevels: {
         baseline: 'familiar',
@@ -236,6 +237,8 @@ test('Quick Score 评估快照与错题特征画像字段完整透传', async ()
   }
 
   const evaluation = await evaluateSubject('GD-15043', { triggerType: 'manual' })
+  assert.equal(evaluation.evidenceSnapshot.masteryLevel, 'familiar')
+  assert.equal(evaluation.evidenceSnapshot.paperStructureLevel, 'aware')
   assert.equal(evaluation.evidenceSnapshot.rawScore, 76.1)
   assert.equal(evaluation.evidenceSnapshot.memoryRetention, 0.9)
   assert.equal(evaluation.evidenceSnapshot.quickScore?.paperStructure, 74)

@@ -5,14 +5,40 @@ import type {
   PracticeResourceType,
   TrainingMasteryLevel,
 } from '@/generated/practice-resource-values'
-import type { PracticeResultQuestionStatus, SubjectiveSelfGradeRating } from '@/types'
+import type {
+  PracticeResultQuestionStatus,
+  SubjectiveGradingPointStatus,
+  SubjectiveGradingReason,
+  SubjectiveSelfGradeRating,
+} from '@/types'
 
 export const RESULT_STATUS_LABELS: Record<PracticeResultQuestionStatus, string> = {
   correct: '回答正确',
   wrong: '回答错误',
   unanswered: '未作答',
-  pending: '待自评',
-  graded: '已自评',
+  pending: '待评分',
+  graded: '已判分',
+}
+
+/** 主观题自动判分采分点命中徽标样式与文案（绿 full / 黄 partial / 灰 miss）。 */
+export const SUBJECTIVE_GRADING_POINT_BADGE_CLASSES: Record<SubjectiveGradingPointStatus, string> =
+  {
+    full: 'bg-success/10 text-success dark:bg-success/15',
+    partial: 'bg-warning/10 text-warning dark:bg-warning/15',
+    miss: 'bg-base-200/80 text-base-content/55 dark:bg-base-300/50',
+  }
+
+export const SUBJECTIVE_GRADING_POINT_LABELS: Record<SubjectiveGradingPointStatus, string> = {
+  full: '命中',
+  partial: '部分',
+  miss: '未中',
+}
+
+export const SUBJECTIVE_GRADING_REASON_MESSAGES: Record<SubjectiveGradingReason, string> = {
+  empty: '未填写作答内容，未计分',
+  too_short: '作答内容过短，未覆盖采分要点',
+  copied_stem: '作答与题干高度重复，未计分',
+  gibberish: '检测到无效字符或乱填内容，未计分',
 }
 
 export const SUBJECTIVE_SELF_GRADE_OPTIONS: ReadonlyArray<{
@@ -60,7 +86,7 @@ export const PRACTICE_RESOURCE_ICONS: Record<PracticeResourceType, LucideIcon> =
 /** 首页概览与评价详情共用的指标顺序与展示名称。 */
 export const SUBJECT_PRACTICE_STATS = [
   { key: 'todayAnswered', label: '今日练习' },
-  { key: 'unresolvedMistakes', label: '今日待纠错' },
   { key: 'weeklyAnswered', label: '7日练习' },
-  { key: 'weeklyMistakes', label: '7日错题' },
+  { key: 'unresolvedMistakes', label: '待纠错' },
+  { key: 'improvementCount', label: '待提升' },
 ] as const

@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import type { LucideIcon } from '@lucide/vue'
-import { ChevronRight, GraduationCap, Plus, Sparkles, Trash2 } from '@lucide/vue'
+import {
+  ChevronRight,
+  FileText,
+  GraduationCap,
+  Plus,
+  ScanSearch,
+  Sparkles,
+  Trash2,
+  Zap,
+} from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import { fetchPracticeResources } from '@/api/practice'
@@ -100,6 +109,13 @@ const resourceStyleMap: Record<
   },
 }
 
+const baselinePaperIcons: Record<Paper['type'], LucideIcon> = {
+  pointCoverage: PRACTICE_RESOURCE_ICONS.baseline,
+  highFrequency: Zap,
+  errorTarget: ScanSearch,
+  realSource: FileText,
+}
+
 const activeResource = computed(
   () =>
     resources.value.find((item) => item.type === selectedType.value) ?? resources.value[0] ?? null,
@@ -148,10 +164,18 @@ function getPaperProgress(paperId: string) {
   return paperProgressById.value.get(paperId) ?? null
 }
 
-function hasServerPractice(progress: UserSubjectProfilePaperProgress | null) {
-  if (!progress) return false
-  return progress.completedRounds > 0 || progress.coveredQuestions > 0 || progress.rawScore !== null
-}
+const paperListItems = computed(() =>
+  (activeResource.value?.list ?? []).map((paper) => {
+    const progress = getPaperProgress(paper.id)
+    const answeredCount = getAnsweredCount(paper)
+    return {
+      paper,
+      answeredCount,
+      canContinue: answeredCount > 0 && answeredCount < paper.questionCount,
+      progress,
+    }
+  }),
+)
 
 async function handleGenerateAiPaper() {
   if (!props.subjectCode || !auth.session?.token || generating.value) return
@@ -399,7 +423,67 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <ul v-if="activeResource?.list.length" class="py-1">
+      <ul
+        v-if="
+          activeResource?.list.length &&
+          (activeResource.type === 'baseline' || activeResource.type === 'pastExams')
+        "
+        class="px-4 py-1"
+      >
+        <li
+          v-for="item in paperListItems"
+          :key="item.paper.id"
+          class="border-b border-base-content/[0.06] last:border-b-0 dark:border-base-content/[0.08]"
+        >
+          <button
+            type="button"
+            class="-mx-4 flex min-h-12 w-[calc(100%+2rem)] items-center gap-3 px-4 py-2 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
+            @click="emit('open-paper', item.paper)"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="flex items-start gap-2">
+                <component
+                  :is="baselinePaperIcons[item.paper.type]"
+                  v-if="activeResource.type === 'baseline'"
+                  :size="15"
+                  class="mt-0.5 text-primary/75"
+                  aria-hidden="true"
+                />
+                <span
+                  class="min-w-0 break-words text-sm font-medium leading-snug text-base-content [overflow-wrap:anywhere]"
+                >
+                  {{ item.paper.name }}
+                  <span
+                    class="ml-1 inline-flex rounded-full px-1.5 py-0.5 align-middle text-[11px] font-medium leading-none"
+                    :class="TRAINING_MASTERY_BADGE_CLASSES[item.progress?.level ?? 'weak']"
+                  >
+                    {{ trainingMasteryLabels[item.progress?.level ?? 'weak'] }}
+                  </span>
+                </span>
+              </span>
+              <span
+                class="mt-1 block text-xs tabular-nums leading-snug text-base-content/55"
+                :class="activeResource.type === 'baseline' ? 'pl-[1.4375rem]' : ''"
+              >
+                已练 {{ item.progress?.completedRounds ?? 0 }} 轮
+              </span>
+            </span>
+            <span class="flex max-w-[45%] shrink-0 flex-col items-end gap-1">
+              <span class="text-xs tabular-nums leading-snug text-base-content/55">
+                <template v-if="item.answeredCount > 0">
+                  <span class="font-medium text-base-content/70">{{ item.answeredCount }}</span>
+                  / {{ item.paper.questionCount }} 题
+                </template>
+                <template v-else>{{ item.paper.questionCount }} 题</template>
+              </span>
+              <span v-if="item.canContinue" class="text-xs font-medium text-primary"> 继续 </span>
+            </span>
+            <ChevronRight :size="15" class="text-base-content/30" aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
+
+      <ul v-else-if="activeResource?.list.length" class="py-1">
         <li v-for="(paper, index) in activeResource.list" :key="paper.id" class="relative">
           <span
             v-if="index > 0"
@@ -430,11 +514,12 @@ onBeforeUnmount(() => {
 
                 <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-snug">
                   <span
-                    v-if="hasServerPractice(getPaperProgress(paper.id))"
                     class="shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none"
-                    :class="TRAINING_MASTERY_BADGE_CLASSES[getPaperProgress(paper.id)!.level]"
+                    :class="
+                      TRAINING_MASTERY_BADGE_CLASSES[getPaperProgress(paper.id)?.level ?? 'weak']
+                    "
                   >
-                    {{ trainingMasteryLabels[getPaperProgress(paper.id)!.level] }}
+                    {{ trainingMasteryLabels[getPaperProgress(paper.id)?.level ?? 'weak'] }}
                   </span>
                   <span class="tabular-nums text-base-content/55">
                     <template v-if="getAnsweredCount(paper) > 0">
@@ -445,11 +530,8 @@ onBeforeUnmount(() => {
                     </template>
                     <template v-else>{{ paper.questionCount }} 题</template>
                   </span>
-                  <span
-                    v-if="getPaperProgress(paper.id)?.completedRounds"
-                    class="tabular-nums text-base-content/55"
-                  >
-                    · 已刷 {{ getPaperProgress(paper.id)!.completedRounds }} 遍
+                  <span class="tabular-nums text-base-content/55">
+                    · 已练 {{ getPaperProgress(paper.id)?.completedRounds ?? 0 }} 轮
                   </span>
                 </span>
 

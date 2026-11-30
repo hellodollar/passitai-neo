@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
   Clock,
   Gauge,
   History,
@@ -143,7 +142,7 @@ const summaryStats = computed(() => {
     unresolvedMistakes:
       props.profile?.unresolvedMistakes ?? evidence.value?.unresolvedMistakes ?? null,
     weeklyAnswered: props.weeklyAnswered,
-    weeklyMistakes: null,
+    improvementCount: activeEvaluation.value?.diagnosis.gaps.length ?? null,
   }
   return SUBJECT_PRACTICE_STATS.map((stat) => {
     const raw = values[stat.key]
@@ -161,6 +160,14 @@ const memoryNeedsReview = computed(() => {
   return retention !== undefined && retention < 0.95
 })
 
+/** 仅用于缺失服务端档位字段的历史评估快照兜底，阈值严格对齐后端 60/75/88。 */
+function fallbackMasteryLevel(score: number): TrainingMasteryLevel {
+  if (score >= 88) return 'mastered'
+  if (score >= 75) return 'familiar'
+  if (score >= 60) return 'aware'
+  return 'weak'
+}
+
 const trainingAbilityItems = computed(() => {
   const snapshot = evidence.value
   if (!snapshot) return []
@@ -176,19 +183,22 @@ const trainingAbilityItems = computed(() => {
   for (const { key, label, icon, tone } of TRAINING_ABILITY_SLOTS) {
     const score = qs?.[key] ?? snapshot.slotScores?.[key]
     const level =
-      snapshot.slotLevels?.[key] ?? (score !== undefined ? scoreToMasteryLevel(score) : undefined)
+      snapshot.slotLevels?.[key] ?? (score !== undefined ? fallbackMasteryLevel(score) : undefined)
     if (level !== undefined) {
       items.push({ key, label, level, icon, tone })
     }
   }
 
-  if (qs && qs.paperStructure !== undefined) {
+  const structureLevel =
+    snapshot.paperStructureLevel ??
+    (qs && qs.paperStructure !== undefined ? fallbackMasteryLevel(qs.paperStructure) : undefined)
+  if (structureLevel !== undefined) {
     items.push({
       key: 'paperStructure',
       label: '题型',
       icon: Layers,
       tone: 'text-secondary/75',
-      level: scoreToMasteryLevel(qs.paperStructure),
+      level: structureLevel,
     })
   }
 
@@ -212,13 +222,6 @@ const hasWeaknessProfile = computed(() => {
 const hasSymptoms = computed(
   () => (activeEvaluation.value?.diagnosis.gaps.length ?? 0) > 0 || hasWeaknessProfile.value,
 )
-
-function scoreToMasteryLevel(score: number): TrainingMasteryLevel {
-  if (score >= 85) return 'mastered'
-  if (score >= 70) return 'familiar'
-  if (score >= 50) return 'aware'
-  return 'weak'
-}
 
 function formatCompactTime(iso: string) {
   const full = formatShanghaiDateTime(iso)
@@ -765,8 +768,11 @@ onBeforeUnmount(cancelPendingRequests)
                     <p class="text-sm font-medium leading-snug text-base-content">
                       {{ gap.title }}
                     </p>
-                    <p class="mt-0.5 text-xs leading-relaxed text-base-content/55">
-                      {{ gap.current }} → {{ gap.target }}
+                    <p
+                      v-if="gap.current"
+                      class="mt-0.5 text-xs leading-relaxed text-base-content/55"
+                    >
+                      {{ gap.current }}
                     </p>
                   </div>
                 </div>
@@ -960,45 +966,6 @@ onBeforeUnmount(cancelPendingRequests)
                       }}
                     </span>
                   </button>
-                </div>
-              </div>
-            </section>
-
-            <!-- 第五层：已掌握优势 -->
-            <section
-              v-if="activeEvaluation.diagnosis.strengths.length > 0"
-              class="rounded-2xl bg-base-100 px-4 py-3.5 dark:bg-base-200"
-            >
-              <h4
-                class="mb-2.5 flex items-center gap-2 text-[15px] font-semibold leading-tight tracking-tight text-base-content"
-              >
-                <span
-                  class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-success/10 text-success"
-                  aria-hidden="true"
-                  ><CircleCheck :size="15"
-                /></span>
-                已掌握
-              </h4>
-
-              <div class="divide-y divide-base-content/[0.06] dark:divide-base-content/[0.08]">
-                <div
-                  v-for="(strength, index) in activeEvaluation.diagnosis.strengths"
-                  :key="`${strength.code}-${index}`"
-                  class="flex items-start gap-2 py-2.5 first:pt-0.5 last:pb-0.5"
-                >
-                  <span
-                    class="mt-0.5 flex size-5 shrink-0 items-center justify-center text-success/75"
-                    aria-hidden="true"
-                    ><CircleCheck :size="14"
-                  /></span>
-                  <div class="min-w-0 flex-1">
-                    <p class="text-sm font-medium leading-snug text-base-content">
-                      {{ strength.title }}
-                    </p>
-                    <p class="mt-0.5 text-xs leading-relaxed text-base-content/55">
-                      {{ strength.detail }}
-                    </p>
-                  </div>
                 </div>
               </div>
             </section>

@@ -165,6 +165,7 @@ export type UserSubjectEvaluationEvidence = {
   unresolvedMistakes: number
   highFrequencyCoverage: number
   masteryLevel?: TrainingMasteryLevel
+  paperStructureLevel?: TrainingMasteryLevel
   slotScores?: Partial<Record<PracticeResourceType, number>>
   slotLevels?: Partial<Record<PracticeResourceType, TrainingMasteryLevel>>
   subjectProfileGeneratedAt?: string | null

@@ -48,6 +48,32 @@ export type PracticePaperItem = QuestionContent & {
   lastWrongAt?: string | null
 }
 
+export type SubjectiveGradingPointStatus = 'full' | 'partial' | 'miss'
+
+export type SubjectiveGradingMatchedBy = 'alias' | 'keyword' | 'bigram' | 'none'
+
+export type SubjectiveGradingReason = 'empty' | 'too_short' | 'copied_stem' | 'gibberish'
+
+export type SubjectiveGradingPoint = {
+  id: string
+  label: string
+  weight: number
+  status: SubjectiveGradingPointStatus
+  scoreRatio: number
+  matchedBy: SubjectiveGradingMatchedBy
+}
+
+export type SubjectiveQuestionGrading = {
+  score: number
+  maxScore: number
+  rate: number
+  rubricSource: 'rubric' | 'fallback'
+  hitCount: number
+  totalPoints: number
+  points: SubjectiveGradingPoint[]
+  reason?: SubjectiveGradingReason
+}
+
 export type PracticeSubmission = {
   id: string
   subjectCode: string
@@ -61,11 +87,15 @@ export type PracticeSubmission = {
   objectiveScore: number | null
   subjectiveScore: number | null
   score: number | null
+  subjectiveGrading?: Record<string, SubjectiveQuestionGrading>
   durationSeconds: number | null
   createdAt: string
 }
 
-export type PracticeSubmissionSummary = Omit<PracticeSubmission, 'userAnswers'>
+export type PracticeSubmissionSummary = Omit<
+  PracticeSubmission,
+  'userAnswers' | 'subjectiveGrading'
+>
 
 export type SubmitPracticePaperBody = {
   submissionId: string
@@ -101,6 +131,7 @@ export type PracticeResultQuestion = {
   correctAnswer: string
   explanation?: string
   status: PracticeResultQuestionStatus
+  subjectiveGrading?: SubjectiveQuestionGrading
 }
 
 export type PracticeResultSection = {

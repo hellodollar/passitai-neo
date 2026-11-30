@@ -1,8 +1,14 @@
 <script setup lang="ts">
+import { AlertTriangle } from '@lucide/vue'
 import { computed } from 'vue'
 
 import BasePopup from '@/components/common/BasePopup.vue'
-import { RESULT_STATUS_LABELS } from '@/constants/practice'
+import {
+  RESULT_STATUS_LABELS,
+  SUBJECTIVE_GRADING_POINT_BADGE_CLASSES,
+  SUBJECTIVE_GRADING_POINT_LABELS,
+  SUBJECTIVE_GRADING_REASON_MESSAGES,
+} from '@/constants/practice'
 import { questionTypeLabels } from '@/generated/domain-values'
 import type { PracticeResultQuestion } from '@/types'
 
@@ -72,6 +78,56 @@ const detailOpen = computed({
           </dd>
         </div>
       </dl>
+
+      <div
+        v-if="selectedQuestion.subjectiveGrading"
+        class="mt-4 rounded-xl bg-base-200/65 p-3.5 dark:bg-base-300/45"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <h4 class="text-xs font-semibold text-base-content">采分点判分</h4>
+            <span
+              v-if="selectedQuestion.subjectiveGrading.totalPoints > 0"
+              class="text-[11px] tabular-nums text-base-content/55"
+            >
+              命中 {{ selectedQuestion.subjectiveGrading.hitCount }}/{{
+                selectedQuestion.subjectiveGrading.totalPoints
+              }}
+            </span>
+          </div>
+          <span class="text-xs font-semibold tabular-nums text-primary">
+            {{ selectedQuestion.subjectiveGrading.score }} /
+            {{ selectedQuestion.subjectiveGrading.maxScore }} 分
+          </span>
+        </div>
+
+        <p
+          v-if="selectedQuestion.subjectiveGrading.reason"
+          class="mt-2.5 flex items-center gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs leading-snug text-warning dark:bg-warning/15"
+        >
+          <AlertTriangle :size="14" class="shrink-0" aria-hidden="true" />
+          <span>{{
+            SUBJECTIVE_GRADING_REASON_MESSAGES[selectedQuestion.subjectiveGrading.reason]
+          }}</span>
+        </p>
+
+        <div
+          v-if="selectedQuestion.subjectiveGrading.points.length > 0"
+          class="mt-2.5 flex flex-wrap gap-1.5"
+        >
+          <span
+            v-for="point in selectedQuestion.subjectiveGrading.points"
+            :key="point.id"
+            class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium"
+            :class="SUBJECTIVE_GRADING_POINT_BADGE_CLASSES[point.status]"
+          >
+            <span>{{ point.label }}</span>
+            <span class="text-[11px] opacity-75">{{
+              SUBJECTIVE_GRADING_POINT_LABELS[point.status]
+            }}</span>
+          </span>
+        </div>
+      </div>
 
       <div class="mt-4 border-t border-base-content/[0.06] pt-3.5 dark:border-base-content/[0.08]">
         <h4 class="text-sm font-semibold text-base-content">题目解析</h4>

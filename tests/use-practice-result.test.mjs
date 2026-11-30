@@ -295,3 +295,79 @@ test('主观题三档自评调用 PUT 接口并刷新得分，账号切换后忽
   assert.equal(await stalePromise, false)
   assert.equal(model.result.value.questions[0].userAnswer, 'B')
 })
+
+test('交卷即时自动判分透传主观题得分与采分点明细，且可选微调仍可覆盖刷新', async () => {
+  const autoGrading = {
+    qstsubj: {
+      score: 35,
+      maxScore: 50,
+      rate: 0.7,
+      rubricSource: 'rubric',
+      hitCount: 2,
+      totalPoints: 3,
+      points: [
+        {
+          id: 'p1',
+          label: '目标对齐',
+          weight: 0.4,
+          status: 'full',
+          scoreRatio: 1,
+          matchedBy: 'alias',
+        },
+        {
+          id: 'p2',
+          label: '过程辅导',
+          weight: 0.3,
+          status: 'partial',
+          scoreRatio: 0.5,
+          matchedBy: 'keyword',
+        },
+        {
+          id: 'p3',
+          label: '结果应用',
+          weight: 0.3,
+          status: 'miss',
+          scoreRatio: 0,
+          matchedBy: 'none',
+        },
+      ],
+    },
+  }
+  handler = (url, _token, method) => {
+    if (method === 'PUT') {
+      return response(
+        submission('recauto', 'A', {
+          subjectiveScore: 50,
+          score: 100,
+          subjectiveGrading: autoGrading,
+        }),
+      )
+    }
+    return response(
+      url.includes('/submissions/')
+        ? submission('recauto', 'A', {
+            subjectiveScore: 35,
+            score: 85,
+            subjectiveGrading: autoGrading,
+          })
+        : paper('papfixture'),
+    )
+  }
+
+  const { model } = setup({ submissionId: 'recauto' })
+  await flush()
+
+  assert.equal(model.result.value.subjectiveScore, 35)
+  assert.equal(model.result.value.score, 85)
+  const subjectiveQuestion = model.result.value.questions.find((q) => q.id === 'qstsubj')
+  assert.equal(subjectiveQuestion.status, 'graded')
+  assert.equal(subjectiveQuestion.subjectiveGrading.hitCount, 2)
+  assert.equal(subjectiveQuestion.subjectiveGrading.points[0].status, 'full')
+  assert.equal(subjectiveQuestion.subjectiveGrading.points[1].status, 'partial')
+  assert.equal(subjectiveQuestion.subjectiveGrading.points[2].status, 'miss')
+
+  const ok = await model.submitSelfGrade({ qstsubj: 'mastered' })
+  assert.equal(ok, true)
+  assert.equal(model.result.value.subjectiveScore, 50)
+  assert.equal(model.result.value.score, 100)
+})
