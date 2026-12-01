@@ -15,6 +15,8 @@ export type QuestionContent = {
   E: string | null
   F: string | null
   correctAnswer: string
+  aiAnswer?: string | null
+  aiMemoAnswer?: string | null
   explanation: string | null
 }
 

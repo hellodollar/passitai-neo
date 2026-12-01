@@ -1,3 +1,4 @@
+import type { SubjectiveReferenceAnswerMode } from '@/constants/practice'
 import type {
   PracticeAnswerRecord,
   PracticePaperItem,
@@ -10,6 +11,25 @@ export type NormalizedQuestionOption = {
   label: string
   text: string
   value: string
+}
+
+/** 将题库文本中的简单换行标记（`<br>` / `<br />`、`\r\n`）转为纯文本换行符，安全插值展示。 */
+export function formatQuestionText(text: string | null | undefined): string {
+  if (!text) return ''
+  return text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/\r\n?/g, '\n')
+    .trim()
+}
+
+/** 按展示模式获取主观题参考答案：参考答案优先展示 aiAnswer，缺失时回退 correctAnswer。 */
+export function getSubjectiveReferenceAnswer(
+  question: Pick<QuestionContent, 'correctAnswer' | 'aiAnswer' | 'aiMemoAnswer'> | null | undefined,
+  mode: SubjectiveReferenceAnswerMode = 'standard',
+): string {
+  if (!question) return ''
+  if (mode === 'memo') return formatQuestionText(question.aiMemoAnswer)
+  return formatQuestionText(question.aiAnswer || question.correctAnswer)
 }
 
 /** 把 API 题目转换为练习页使用的题目视图模型。 */
@@ -27,6 +47,8 @@ export function toQuestionListItem(item: PracticePaperItem, subjectId: string): 
     E: item.E,
     F: item.F,
     correctAnswer: item.correctAnswer,
+    aiAnswer: item.aiAnswer,
+    aiMemoAnswer: item.aiMemoAnswer,
     explanation: item.explanation,
   }
 }
@@ -69,9 +91,9 @@ export function getPreviewOptions(
 }
 
 export function parseQuestionTitle(question: QuestionContent | undefined) {
-  const title = question?.title.trim() ?? ''
+  const title = formatQuestionText(question?.title)
   if (!title) return { title: '', options: [] as NormalizedQuestionOption[] }
-  const lines = title.split(/\r?\n/)
+  const lines = title.split('\n')
   const parsedOptions = uniqueOptions(
     lines
       .map((line) => parseOptionLine(line))
@@ -85,10 +107,10 @@ export function parseQuestionTitle(question: QuestionContent | undefined) {
 
 function normalizeOption(option: string, index: number): NormalizedQuestionOption | null {
   const fallbackLabel = OPTION_LETTERS[index] ?? String(index + 1)
-  const parsed = parseOptionLine(option)
+  const formatted = formatQuestionText(option)
+  const parsed = parseOptionLine(formatted)
   if (parsed) return parsed
-  const text = option.trim()
-  return text ? { label: fallbackLabel, text, value: fallbackLabel } : null
+  return formatted ? { label: fallbackLabel, text: formatted, value: fallbackLabel } : null
 }
 
 export function getQuestionOptions(question: QuestionContent | undefined) {

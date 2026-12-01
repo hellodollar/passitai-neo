@@ -1,4 +1,4 @@
-import type { DomainValue, ProvinceCode } from '@/generated/domain-values'
+import type { DomainValue, SubjectProvinceCode } from '@/generated/domain-values'
 import type { catalogPaperModes, catalogPaperTypes } from '@/generated/paper-catalog-values'
 
 import type { QuestionType } from './question'
@@ -9,7 +9,7 @@ export type PaperMode = (typeof catalogPaperModes)[number]
 export type Paper = {
   id: string
   subjectCode: string
-  provinceCode: ProvinceCode
+  provinceCode: SubjectProvinceCode
   name: string
   type: PaperType
   paperMode: PaperMode
@@ -31,6 +31,8 @@ export type PaperQuestion = {
   E: string | null
   F: string | null
   correctAnswer: string
+  aiAnswer?: string | null
+  aiMemoAnswer?: string | null
   explanation: string | null
 }
 

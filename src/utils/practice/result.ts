@@ -64,6 +64,8 @@ export function buildSubmissionResult(
         sectionIndex,
         userAnswer,
         correctAnswer: item.correctAnswer,
+        aiAnswer: item.aiAnswer ?? undefined,
+        aiMemoAnswer: item.aiMemoAnswer ?? undefined,
         explanation: item.explanation ?? undefined,
         status: questionStatus(item, userAnswer, subjectiveGraded, Boolean(subjectiveGrading)),
         subjectiveGrading,

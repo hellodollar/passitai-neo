@@ -170,7 +170,12 @@ test('ExamPlanPopup 展示非笔试科目但禁用选择，仅允许勾选并保
     },
     '@/components/common/BasePopup.vue': {},
     '@/components/common/OptionSheet.vue': {},
-    '@/generated/domain-values': { domainValues, openedProvinceOptions },
+    '@/generated/domain-values': {
+      NATIONAL_PROVINCE_CODE: '000000',
+      NATIONAL_PROVINCE_NAME: '全国通用',
+      domainValues,
+      openedProvinceOptions,
+    },
     '@/stores/auth': {
       useAuthStore: () => ({ session: { token: 'token-1', user: { id: 'user-1' } } }),
     },

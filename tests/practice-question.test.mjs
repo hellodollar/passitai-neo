@@ -3,9 +3,14 @@ import test from 'node:test'
 
 import { loadSource } from './helpers/load-source.mjs'
 
-const { getCorrectOptionValues, getQuestionOptions, isAnswerCorrect } = await loadSource(
-  'utils/practice/question.ts',
-)
+const {
+  formatQuestionText,
+  getCorrectOptionValues,
+  getQuestionOptions,
+  getSubjectiveReferenceAnswer,
+  isAnswerCorrect,
+  parseQuestionTitle,
+} = await loadSource('utils/practice/question.ts')
 const { buildSubmissionResult, estimateSubjectiveSelfGrade } = await loadSource(
   'utils/practice/result.ts',
 )
@@ -201,5 +206,47 @@ test('选答题自评预计得分按最高 answerCount 题汇总封顶，已自�
   assert.deepEqual(
     gradedReport.questions.map((q) => q.status),
     ['graded', 'graded', 'graded'],
+  )
+})
+
+test('题库文本中的简单换行标记转为纯文本换行，不注入 HTML', () => {
+  assert.equal(
+    formatQuestionText('第一段。<br />第二段。<br>第三段。<BR/>第四段\r\n第五段'),
+    ['第一段。', '第二段。', '第三段。', '第四段', '第五段'].join('\n'),
+  )
+  assert.equal(formatQuestionText(null), '')
+  assert.equal(
+    parseQuestionTitle({ ...question, title: '题干一<br />题干二' }).title,
+    '题干一\n题干二',
+  )
+})
+
+test('练习报告主观题参考答案默认优先显示 aiAnswer，否则回退 correctAnswer', () => {
+  assert.equal(
+    getSubjectiveReferenceAnswer({
+      correctAnswer: '原始答案',
+      aiAnswer: '优化答案<br />第二段',
+      aiMemoAnswer: '背诵精简版',
+    }),
+    '优化答案\n第二段',
+  )
+  assert.equal(
+    getSubjectiveReferenceAnswer({
+      correctAnswer: '原始答案<br />第二段',
+      aiAnswer: null,
+      aiMemoAnswer: '背诵精简版',
+    }),
+    '原始答案\n第二段',
+  )
+  assert.equal(
+    getSubjectiveReferenceAnswer(
+      {
+        correctAnswer: '原始答案',
+        aiAnswer: '优化答案',
+        aiMemoAnswer: '要点1<br />要点2',
+      },
+      'memo',
+    ),
+    '要点1\n要点2',
   )
 })

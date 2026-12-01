@@ -75,6 +75,50 @@ test('普通题集保留接口答案及解析，正确和错误选择均可判�
   )
 })
 
+test('全国通用科目读取题集时透传报考省份查询考期', async () => {
+  respond = (url) => {
+    if (url.pathname === '/api/subjects/CN-15043') {
+      assert.equal(url.searchParams.get('provinceCode'), '440000')
+      return { id: 'sub-cn' }
+    }
+    assert.equal(url.pathname, '/api/practice/papers/pap-cn')
+    return {
+      id: 'pap-cn',
+      name: '中国近现代史纲要',
+      subjectCode: 'CN-15043',
+      provinceCode: '000000',
+      type: 'pointCoverage',
+      questionCount: 1,
+      sections: [
+        {
+          name: '简答题',
+          questionType: 'shortAnswer',
+          items: [
+            {
+              id: 'que-cn',
+              title: '简述维新派与守旧派论战的主要问题与意义。',
+              type: 'shortAnswer',
+              correctAnswer: '原始答案',
+              aiAnswer: '润色答案<br />第二段',
+              aiMemoAnswer: '背诵要点',
+              explanation: null,
+            },
+          ],
+        },
+      ],
+    }
+  }
+  const loaded = await fetchPracticeContent({
+    source: 'practice',
+    paperId: 'pap-cn',
+    provinceCode: '440000',
+  })
+  assert.equal(loaded.paper.subjectId, 'sub-cn')
+  const prepared = preparePracticePaper(loaded.paper)
+  assert.equal(prepared.questions[0].aiAnswer, '润色答案<br />第二段')
+  assert.equal(prepared.questions[0].aiMemoAnswer, '背诵要点')
+})
+
 for (const source of ['favorites', 'mistakes']) {
   for (const groupBy of ['subject', 'paper']) {
     test(`${source} 按 ${groupBy} 进入时保留分组及每题真实来源`, async () => {

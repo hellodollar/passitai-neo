@@ -1,4 +1,4 @@
-import type { DomainValue, ProvinceCode } from '@/generated/domain-values'
+import type { DomainValue, ProvinceCode, SubjectProvinceCode } from '@/generated/domain-values'
 
 export type ScheduledExam = {
   subjectCode: string
@@ -11,7 +11,7 @@ export type ExamPlanSubject = {
   code: string
   originCode: string
   name: string
-  provinceCode: ProvinceCode
+  provinceCode: SubjectProvinceCode
   credit: number
   examType: DomainValue<'examType'>
   nextExam: ScheduledExam | null

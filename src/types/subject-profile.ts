@@ -1,4 +1,4 @@
-import type { ProvinceCode } from '@/generated/domain-values'
+import type { SubjectProvinceCode } from '@/generated/domain-values'
 import type {
   AiEnhanceType,
   PracticeResourceType,
@@ -206,7 +206,7 @@ export type GenerateAiEnhancePaperBody = {
 export type GeneratedAiEnhancePaper = {
   id: string
   subjectCode: string
-  provinceCode: ProvinceCode
+  provinceCode: SubjectProvinceCode
   name: string
   type: PaperType
   paperMode: PaperMode

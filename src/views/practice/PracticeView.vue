@@ -19,6 +19,7 @@ import { usePracticeRecord } from '@/composables/usePracticeRecord'
 import { useQuestionFavorites } from '@/composables/useQuestionFavorites'
 import { useQuestionSwipe } from '@/composables/useQuestionSwipe'
 import { useAuthStore } from '@/stores/auth'
+import { useExamPlanStore } from '@/stores/exam-plan'
 import { usePracticeSettingsStore } from '@/stores/practice-settings'
 import type {
   CollectionContext,
@@ -626,7 +627,11 @@ async function loadPaperData() {
   try {
     const target: PracticeTarget =
       source === 'practice'
-        ? { source, paperId: paperIdParam }
+        ? {
+            source,
+            paperId: paperIdParam,
+            provinceCode: useExamPlanStore().plan?.provinceCode,
+          }
         : { source, groupBy: props.groupBy!, groupId: props.groupId! }
     const settings = practiceSettingsStore.load(userId)
     const loaded = await fetchPracticeContent(target)

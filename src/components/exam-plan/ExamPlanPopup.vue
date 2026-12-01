@@ -6,6 +6,8 @@ import { fetchMajorOptions, fetchSubjectOptions } from '@/api/options'
 import BasePopup from '@/components/common/BasePopup.vue'
 import OptionSheet from '@/components/common/OptionSheet.vue'
 import {
+  NATIONAL_PROVINCE_CODE,
+  NATIONAL_PROVINCE_NAME,
   domainValues,
   openedProvinceOptions,
   type DomainValue,
@@ -419,6 +421,12 @@ onBeforeUnmount(invalidateRequests)
                 @change="toggleSubject(subject)"
               />
               <span class="min-w-0 flex-1 break-words text-sm">{{ subject.name }}</span>
+              <span
+                v-if="subject.provinceCode === NATIONAL_PROVINCE_CODE"
+                class="shrink-0 rounded-full bg-info/10 px-2 py-0.5 text-[11px] font-medium text-info dark:bg-info/15"
+              >
+                {{ NATIONAL_PROVINCE_NAME }}
+              </span>
               <span
                 v-if="!isWrittenSubject(subject)"
                 class="shrink-0 rounded-full bg-base-200/80 px-2 py-0.5 text-[11px] font-medium text-base-content/55 dark:bg-base-300/60"

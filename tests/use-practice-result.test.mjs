@@ -320,7 +320,7 @@ test('交卷即时自动判分透传主观题得分与采分点明细，且可�
           weight: 0.3,
           status: 'partial',
           scoreRatio: 0.5,
-          matchedBy: 'keyword',
+          matchedBy: 'bigram',
         },
         {
           id: 'p3',

@@ -201,14 +201,14 @@ interface ChangeEmailBody {
 
 | Method | Path | 说明 |
 | --- | --- | --- |
-| GET | `/api/subjects?provinceCode=440000&majorCode=120206` | 分页获取某省的可用科目 |
-| GET | `/api/subjects/:code` | 按完整业务码读取科目详情 |
+| GET | `/api/subjects?provinceCode=440000&majorCode=120206` | 分页获取某省及全国通用（`CN-`）的可用科目 |
+| GET | `/api/subjects/:code?provinceCode=440000` | 按完整业务码读取科目详情（`provinceCode` 选填，用于全国通用科查询省级考期） |
 
-列表 `provinceCode` 必填，`majorCode` 选填，另支持 `page / limit / keyword`。
+列表 `provinceCode` 必填（具体省份代码），`majorCode` 选填，另支持 `page / limit / keyword`；服务端自动合并返回该省专属科目（如 `GD-*`）与归属对应专业的全国通用科目（`CN-*`，`provinceCode = '000000'`）。
 只返回启用、开考且未删除记录；传专业时还要求该专业可用。
 科目字段为 `id / code / originCode / provinceCode / majorCodes / name / credit / examType`。
-详情另返回 `nextExam: { period, examDate } | null`，按该科目和省份读取最近未来考期。
-科目 `code` 按 `<ISO 3166-2:CN 两位大写字母前缀>-<originCode>` 生成（如广东 `440000` → `GD-15043`，湖南 `430000` → `HN-15043`）；跨省同源课程为不同科目，不以同名或 `originCode` 合并。
+详情另返回 `nextExam: { period, examDate } | null`：省级科目按科目自身省份查询最近未来考期；全国通用科目（`provinceCode = '000000'`）按查询参数 `provinceCode`（未传时自动回退当前用户 `examPlan.provinceCode`）查询该省最近未来考期。
+科目 `code` 按 `<地区两位大写字母前缀>-<originCode>` 生成（全国通用 `000000` → `CN-15043`，省级如广东 `440000` → `GD-13811`）；全国通用科目由后台动态配置维护，跨省共用题库、画像与练习记录。
 
 ### 题集与题目
 
@@ -226,9 +226,10 @@ interface ChangeEmailBody {
 （注：实践考核科目 `examType = 'practical'` 仅作展示，`GET /api/practice/resources` 固定返回空数组 `[]`。）
 
 详情附 `sections: [{ name, questionType?, perScore?, answerCount?, questionIds, items }]`（存在选答题如论述 3 选 2 时返回 `answerCount < questionIds.length`，主观自评与估分按该分组最高 `answerCount` 题得分汇总封顶）。
-每个 `items` 含 `id / subjectCode / knowledgePoints / title / type / A / B / C / D / E / F / correctAnswer / explanation`，保持分组和题序。
+每个 `items` 含 `id / subjectCode / knowledgePoints / title / type / A / B / C / D / E / F / correctAnswer / aiAnswer / aiMemoAnswer / explanation`，保持分组和题序。
 相似题接口返回 `{ questionId, subjectCode, knowledgePoints, primaryPoint, items }`（每条含 `matchType: 'duplicate' | 'similar'`、`knowledgePoints` 与 `matchedPointKeys`；未打标题目也可通过指纹命中重复/同选项混淆题）；仅返回当前用户可见的启用题目，不含来源原文与指纹字段。
-`correctAnswer` 为正确/参考答案字符串，`explanation` 为解析字符串或 null，用于练习确认后的即时对错反馈与解析展示；选择题沿用现有答案格式。
+`correctAnswer` 为正确/参考答案字符串，`aiAnswer` 为 AI 润色完整答案或 null，`aiMemoAnswer` 为 AI 提炼的背诵精简答案或 null（仅文字主观题有值，便于报告页与解析页切换背诵视图），`explanation` 为解析字符串或 null，用于练习确认后的即时对错反馈与解析展示；选择题沿用现有答案格式。
+当题集包含缺失或过期的文字主观题采分点规则时，`GET /api/practice/papers/:paperId` 仍零阻塞立即返回题目，同时通过异步后台任务调用 `mini` 档位提取采分点（`gradingRubric`）与背诵精简答案（`aiMemoAnswer`）并回填 D1 与 COS 侧车（客户端响应不暴露内部 `gradingRubric`）；若用户极速交卷时异步清洗尚未落库，`POST /submissions` 会对本次已作答的待清洗主观题做一次有界补洗，AI 不可用时自动降级本地分词启发式算分，绝不阻塞交卷。
 不返回来源原文、指纹或其他用户资料。题目必须同科目、归属兼容、启用且未删除。
 存在缺题、重复题、无效分组或题型冲突时返回 409，不静默丢题。空题集不能作为启用题集读取。
 
@@ -368,7 +369,7 @@ interface PracticeSubmission {
       weight: number
       status: 'full' | 'partial' | 'miss'
       scoreRatio: number
-      matchedBy: 'alias' | 'keyword' | 'bigram' | 'none'
+      matchedBy: 'alias' | 'bigram' | 'none'
     }>
     reason?: 'empty' | 'too_short' | 'copied_stem' | 'gibberish'
   }>

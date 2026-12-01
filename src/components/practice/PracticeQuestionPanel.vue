@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { questionTypeLabels } from '@/generated/domain-values'
 import type { PracticeAnswerRecord, QuestionListItem } from '@/types'
 import {
+  formatQuestionText,
   getCorrectOptionValues,
   getPreviewOptions,
   getQuestionOptions,
@@ -61,14 +62,14 @@ const correctAnswerText = computed(() => {
       .map((option) => option.label)
       .join('、')
   }
-  return props.question.correctAnswer
+  return formatQuestionText(props.question.correctAnswer)
 })
 const userAnswerText = computed(() => {
   const record = props.answerRecord
   if (!record) return ''
-  return record.text || record.values.join('、')
+  return record.text ? formatQuestionText(record.text) : record.values.join('、')
 })
-const explanation = computed(() => props.question.explanation ?? '')
+const explanation = computed(() => formatQuestionText(props.question.explanation))
 
 const canSubmitAnswer = computed(() => {
   if (props.answerRecord) return false
@@ -182,7 +183,9 @@ function optionMarkerClasses(optionValue: string) {
         >
           {{ option.label }}
         </span>
-        <span class="min-w-0 flex-1 break-words text-sm leading-6">{{ option.text }}</span>
+        <span class="min-w-0 flex-1 whitespace-pre-line break-words text-sm leading-6">{{
+          option.text
+        }}</span>
         <CircleCheck
           v-if="showOptionFeedback && optionIsCorrect(option.value)"
           :size="16"
@@ -254,27 +257,41 @@ function optionMarkerClasses(optionValue: string) {
         {{ !canGrade ? '已作答' : answerCorrect ? '回答正确' : '回答错误' }}
       </div>
       <dl
-        class="mt-1.5 grid gap-x-3 gap-y-1 text-xs leading-snug"
+        class="mt-1.5 grid gap-x-3 gap-y-2 text-xs leading-relaxed"
         :class="isChoiceMode ? 'grid-cols-2' : 'grid-cols-1'"
       >
         <div class="min-w-0">
-          <dt class="mr-1.5 inline text-base-content/55">我的答案</dt>
-          <dd class="inline break-words font-semibold text-base-content">
+          <dt
+            class="text-base-content/55"
+            :class="isChoiceMode ? 'mr-1.5 inline' : 'mb-0.5 block font-medium'"
+          >
+            我的答案
+          </dt>
+          <dd
+            class="whitespace-pre-line break-words text-base-content"
+            :class="isChoiceMode ? 'inline font-semibold' : 'block font-medium'"
+          >
             {{ userAnswerText || '—' }}
           </dd>
         </div>
         <div class="min-w-0">
-          <dt class="mr-1.5 inline text-base-content/55">
+          <dt
+            class="text-base-content/55"
+            :class="isChoiceMode ? 'mr-1.5 inline' : 'mb-0.5 block font-medium'"
+          >
             {{ isChoiceMode ? '正确答案' : '参考答案' }}
           </dt>
-          <dd class="inline break-words font-semibold text-base-content">
+          <dd
+            class="whitespace-pre-line break-words text-base-content"
+            :class="isChoiceMode ? 'inline font-semibold' : 'block font-medium'"
+          >
             {{ correctAnswerText || '暂无' }}
           </dd>
         </div>
       </dl>
     </div>
 
-    <div>
+    <div v-if="expectsChoiceQuestion">
       <h3 class="text-sm font-semibold text-base-content">题目解析</h3>
       <p
         v-if="explanation"

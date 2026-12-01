@@ -20,7 +20,7 @@ export const RESULT_STATUS_LABELS: Record<PracticeResultQuestionStatus, string> 
   graded: '已判分',
 }
 
-/** 主观题自动判分采分点命中徽标样式与文案（绿 full / 黄 partial / 灰 miss）。 */
+/** 主观题自动判分采分点命中徽标样式（绿 full / 黄 partial / 灰 miss）。 */
 export const SUBJECTIVE_GRADING_POINT_BADGE_CLASSES: Record<SubjectiveGradingPointStatus, string> =
   {
     full: 'bg-success/10 text-success dark:bg-success/15',
@@ -28,18 +28,25 @@ export const SUBJECTIVE_GRADING_POINT_BADGE_CLASSES: Record<SubjectiveGradingPoi
     miss: 'bg-base-200/80 text-base-content/55 dark:bg-base-300/50',
   }
 
-export const SUBJECTIVE_GRADING_POINT_LABELS: Record<SubjectiveGradingPointStatus, string> = {
-  full: '命中',
-  partial: '部分',
-  miss: '未中',
-}
-
 export const SUBJECTIVE_GRADING_REASON_MESSAGES: Record<SubjectiveGradingReason, string> = {
   empty: '未填写作答内容，未计分',
   too_short: '作答内容过短，未覆盖采分要点',
   copied_stem: '作答与题干高度重复，未计分',
   gibberish: '检测到无效字符或乱填内容，未计分',
 }
+
+export type SubjectiveReferenceAnswerMode = 'standard' | 'memo'
+
+/** 练习报告主观题参考答案版本切换（默认「参考答案」，展示 aiAnswer || correctAnswer）。 */
+export const SUBJECTIVE_REFERENCE_ANSWER_TABS: ReadonlyArray<{
+  value: SubjectiveReferenceAnswerMode
+  label: string
+  emptyText: string
+  rows: number
+}> = [
+  { value: 'standard', label: '参考答案', emptyText: '暂无参考答案', rows: 4 },
+  { value: 'memo', label: '背诵简答', emptyText: '暂无背诵简答', rows: 3 },
+]
 
 export const SUBJECTIVE_SELF_GRADE_OPTIONS: ReadonlyArray<{
   value: SubjectiveSelfGradeRating

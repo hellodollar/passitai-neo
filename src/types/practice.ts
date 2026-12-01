@@ -50,7 +50,7 @@ export type PracticePaperItem = QuestionContent & {
 
 export type SubjectiveGradingPointStatus = 'full' | 'partial' | 'miss'
 
-export type SubjectiveGradingMatchedBy = 'alias' | 'keyword' | 'bigram' | 'none'
+export type SubjectiveGradingMatchedBy = 'alias' | 'bigram' | 'none'
 
 export type SubjectiveGradingReason = 'empty' | 'too_short' | 'copied_stem' | 'gibberish'
 
@@ -129,6 +129,8 @@ export type PracticeResultQuestion = {
   sectionIndex?: number
   userAnswer: string
   correctAnswer: string
+  aiAnswer?: string
+  aiMemoAnswer?: string
   explanation?: string
   status: PracticeResultQuestionStatus
   subjectiveGrading?: SubjectiveQuestionGrading
