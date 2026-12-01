@@ -7,7 +7,7 @@ defineEmits<{ back: [] }>()
 
 <template>
   <header
-    class="fixed left-1/2 top-0 z-40 w-full max-w-[32rem] -translate-x-1/2 border-b border-base-content/[0.06] bg-base-100/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-base-content/[0.08]"
+    class="fixed left-1/2 top-0 z-40 w-full max-w-[var(--page-width,32rem)] -translate-x-1/2 border-b border-base-content/[0.06] bg-base-100/92 pt-[env(safe-area-inset-top)] backdrop-blur-xl dark:border-base-content/[0.08]"
   >
     <div
       class="grid h-12 items-center gap-2 px-2.5"

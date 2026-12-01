@@ -142,7 +142,7 @@ export function isChoiceQuestionType(type: QuestionType | undefined): boolean {
   return type === 'single' || type === 'multiple' || type === 'judge'
 }
 
-function resolveOptionValues(
+export function resolveOptionValues(
   rawValues: string | string[],
   question: QuestionContent,
   options = getQuestionOptions(question),

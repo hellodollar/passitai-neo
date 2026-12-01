@@ -41,11 +41,9 @@ export type SubjectiveReferenceAnswerMode = 'standard' | 'memo'
 export const SUBJECTIVE_REFERENCE_ANSWER_TABS: ReadonlyArray<{
   value: SubjectiveReferenceAnswerMode
   label: string
-  emptyText: string
-  rows: number
 }> = [
-  { value: 'standard', label: '参考答案', emptyText: '暂无参考答案', rows: 4 },
-  { value: 'memo', label: '背诵简答', emptyText: '暂无背诵简答', rows: 3 },
+  { value: 'standard', label: '参考答案' },
+  { value: 'memo', label: '背诵简答' },
 ]
 
 export const SUBJECTIVE_SELF_GRADE_OPTIONS: ReadonlyArray<{

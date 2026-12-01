@@ -129,6 +129,22 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
     report.questions.map((item) => item.status),
     ['correct', 'correct', 'pending'],
   )
+  assert.deepEqual(
+    report.questions[0].options.map(({ label, chosen, correct }) => [label, chosen, correct]),
+    [
+      ['A', true, true],
+      ['B', true, true],
+      ['C', true, true],
+      ['D', false, false],
+    ],
+  )
+  assert.deepEqual(
+    report.questions[1].options.map(({ chosen, correct }) => [chosen, correct]),
+    [
+      [true, true],
+      [false, false],
+    ],
+  )
 })
 
 test('选答题自评预计得分按最高 answerCount 题汇总封顶，已自评后题目状态更新为 graded', () => {
@@ -207,6 +223,22 @@ test('选答题自评预计得分按最高 answerCount 题汇总封顶，已自�
     gradedReport.questions.map((q) => q.status),
     ['graded', 'graded', 'graded'],
   )
+})
+
+test('有主观题缺少分值时，自评预计分按总题数均分', () => {
+  const report = {
+    totalCount: 4,
+    objectiveScore: 30,
+    questions: [
+      { id: 'one', questionType: 'essay', userAnswer: '已作答' },
+      { id: 'two', questionType: 'shortAnswer', userAnswer: '' },
+    ],
+    sections: [{ questionIds: ['one'], perScore: 10 }, { questionIds: ['two'] }],
+  }
+  assert.deepEqual(estimateSubjectiveSelfGrade(report, { one: 'mastered' }), {
+    subjectiveScore: 25,
+    totalScore: 55,
+  })
 })
 
 test('题库文本中的简单换行标记转为纯文本换行，不注入 HTML', () => {

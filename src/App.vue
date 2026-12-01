@@ -35,9 +35,13 @@ const showTabs = computed(() =>
 </script>
 
 <template>
-  <div v-if="showShell" class="min-h-dvh overflow-x-clip bg-base-100 text-base-content">
+  <div
+    v-if="showShell"
+    class="min-h-dvh overflow-x-clip bg-base-100 text-base-content"
+    :class="{ '[--page-width:72rem]': route.name === 'practice-result' }"
+  >
     <div
-      class="mx-auto min-h-dvh w-full max-w-[32rem] overflow-x-clip bg-base-100 md:border-x md:border-base-content/[0.06] dark:md:border-base-content/[0.08]"
+      class="mx-auto min-h-dvh w-full max-w-[var(--page-width,32rem)] overflow-x-clip bg-base-100 md:border-x md:border-base-content/[0.06] dark:md:border-base-content/[0.08]"
     >
       <main class="min-w-0 overflow-x-clip">
         <RouterView />

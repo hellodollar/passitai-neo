@@ -8,7 +8,15 @@ import type {
   SubjectiveSelfGradeRating,
 } from '@/types'
 
-import { isAnswerCorrect, isChoiceQuestionType } from './question'
+import {
+  getCorrectOptionValues,
+  getPreviewOptions,
+  getQuestionOptions,
+  isAnswerCorrect,
+  isChoiceQuestionType,
+  parseQuestionTitle,
+  resolveOptionValues,
+} from './question'
 
 const SELF_GRADE_MULTIPLIER: Record<SubjectiveSelfGradeRating, number> = {
   mastered: 1,
@@ -56,14 +64,29 @@ export function buildSubmissionResult(
       const answer = submission.userAnswers[item.id]
       const userAnswer = Array.isArray(answer) ? answer.join('、') : (answer ?? '')
       const subjectiveGrading = submission.subjectiveGrading?.[item.id]
+      const question = { ...item, questionType: item.type }
+      const isChoice = isChoiceQuestionType(item.type)
+      const availableOptions = isChoice ? getQuestionOptions(question) : []
+      const options =
+        availableOptions.length === 0 && item.type === 'judge'
+          ? getPreviewOptions(item.type)
+          : availableOptions
+      const chosen = options.length ? resolveOptionValues(userAnswer, question, options) : []
+      const correct = options.length ? getCorrectOptionValues(question, options) : []
       return {
         id: item.id,
         index,
-        title: item.title,
+        title: isChoice ? parseQuestionTitle(question).title : item.title,
         questionType: item.type,
         sectionIndex,
         userAnswer,
         correctAnswer: item.correctAnswer,
+        options: options.map(({ label, text, value }) => ({
+          label,
+          text,
+          chosen: chosen.includes(value),
+          correct: correct.includes(value),
+        })),
         aiAnswer: item.aiAnswer ?? undefined,
         aiMemoAnswer: item.aiMemoAnswer ?? undefined,
         explanation: item.explanation ?? undefined,
@@ -101,7 +124,7 @@ export function buildSubmissionResult(
   }
 }
 
-/** 按分组规则预计主观自评得分，选答题分组按最高 answerCount 题汇总封顶。 */
+/** 自评有任一主观题未设置分值时，服务端按总题数均分。 */
 export function estimateSubjectiveSelfGrade(
   result: Pick<
     PracticeSubmissionResult,
@@ -120,13 +143,20 @@ export function estimateSubjectiveSelfGrade(
           },
         ]
   const questionById = new Map(result.questions.map((question) => [question.id, question]))
+  const allSubjectiveScored = sections.every(
+    (section) =>
+      !section.questionIds.some((id) => {
+        const question = questionById.get(id)
+        return question && !isChoiceQuestionType(question.questionType)
+      }) ||
+      (typeof section.perScore === 'number' && section.perScore > 0),
+  )
 
   let totalSubjective = 0
   for (const section of sections) {
-    const unitScore =
-      typeof section.perScore === 'number' && section.perScore > 0
-        ? section.perScore
-        : fallbackUnitScore
+    const unitScore = allSubjectiveScored
+      ? (section.perScore ?? fallbackUnitScore)
+      : fallbackUnitScore
     const scores: number[] = []
     for (const questionId of section.questionIds) {
       const question = questionById.get(questionId)
@@ -143,7 +173,7 @@ export function estimateSubjectiveSelfGrade(
     }
     scores.sort((a, b) => b - a)
     const capCount =
-      typeof section.answerCount === 'number' && section.answerCount > 0
+      allSubjectiveScored && typeof section.answerCount === 'number' && section.answerCount > 0
         ? Math.min(section.answerCount, section.questionIds.length)
         : section.questionIds.length
     for (const score of scores.slice(0, capCount)) {

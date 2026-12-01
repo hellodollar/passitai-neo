@@ -129,6 +129,7 @@ export type PracticeResultQuestion = {
   sectionIndex?: number
   userAnswer: string
   correctAnswer: string
+  options?: Array<{ label: string; text: string; chosen: boolean; correct: boolean }>
   aiAnswer?: string
   aiMemoAnswer?: string
   explanation?: string

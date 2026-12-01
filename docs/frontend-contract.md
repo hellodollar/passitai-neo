@@ -99,7 +99,15 @@ Vue Router 使用 `createWebHistory(import.meta.env.BASE_URL)`，CF 为深链提
 - `api/practice-content.ts` 按来源读取内容。集合协议仍用 `subjectId`；普通题集返回 `subjectCode`，适配时查询真实科目 ID，不将业务码塞入 ID 参数。
 - 集合每题保留实际科目和来源题集，本地聚合标识不能代替真实 `paperId` 发起收藏/错题操作。`favId` 和 `mistakeId` 按接口各自使用，不混用。
 
-普通练习题集下发 `correctAnswer`、`explanation`，适配层原样保留，供选择题确认后的对错、正确选项及解析展示使用；单选和判断选择即确认，多选点击“确认答案”后反馈。答对自动下一题及错题同步沿用现有设置。普通题集已开启交卷闭环（`canSubmit: true`）：交卷请求 `POST /api/practice/papers/:paperId/submissions` 携带幂等 `submissionId`（`rec` + 12 位十六进制）、`userAnswers` 与耗时 `durationSeconds`（0–86400 秒）；当题集分组存在选答题（`sections[].answerCount < items.length`）时，作答面板与答题卡明示选答规则、交卷确认按各组 `answerCount` 统计必答未答题数，主观自评预计分值按分组最高 `answerCount` 题汇总封顶。报告页读取 `GET /api/practice/papers/:paperId` 与 `GET /api/practice/papers/:paperId/submissions/:submissionId`，交卷后直接展示服务端即时产出的客观/主观/综合得分与每道主观题采分点命中明细 `subjectiveGrading`（绿 `full` / 黄 `partial` / 灰 `miss` 徽标及 `empty / too_short / copied_stem / gibberish` 异常提示，在报告页与题目详情弹窗同步呈现）；主观题不展示「题目解析」，参考答案提供「参考答案 / 背诵简答」两档切换（移除「AI 润色」Tab；默认展示「参考答案」，优先取 `aiAnswer || correctAnswer`，支持 `<br />` 等简单换行标记转为纯文本换行）；已判分主观题题号状态为 `已判分`，原有三档主观自评（`PUT .../subjective-self-grade`，`mastered=100% / partial=50% / missed=0%`）降级为默认折叠的可选「微调主观评分」入口（历史未判分记录保持默认展开兼容），不再作为计算得分与 Quick Score 评估（`triggerType: 'practice'`）的前置步骤。普通题集读取科目详情 `GET /api/subjects/:code` 时按需透传当前考试计划 `provinceCode`，以支持全国通用科目（`CN-*`、`provinceCode = '000000'`）按省查询考期；科目选择与管理列表中 `provinceCode === '000000'` 展示「全国通用」标签，报考省份选择器仍仅使用 `openedProvinceOptions`。收藏与错题集合练习保持纯刷题，不开放交卷（`canSubmit: false`）。
+普通练习题集下发 `correctAnswer`、`explanation`，适配层原样保留，供选择题确认后的对错、正确选项及解析展示使用；单选和判断选择即确认，多选点击“确认答案”后反馈。答对自动下一题及错题同步沿用现有设置。普通题集已开启交卷闭环（`canSubmit: true`）：交卷请求 `POST /api/practice/papers/:paperId/submissions` 携带幂等 `submissionId`（`rec` + 12 位十六进制）、`userAnswers` 与耗时 `durationSeconds`（0–86400 秒）；当题集分组存在选答题（`sections[].answerCount < items.length`）时，作答面板与答题卡明示选答规则、交卷确认按各组 `answerCount` 统计必答未答题数，主观自评预计分值按分组最高 `answerCount` 题汇总封顶。普通题集读取科目详情 `GET /api/subjects/:code` 时按需透传当前考试计划 `provinceCode`，以支持全国通用科目（`CN-*`、`provinceCode = '000000'`）按省查询考期；科目选择与管理列表中 `provinceCode === '000000'` 展示「全国通用」标签，报考省份选择器仍仅使用 `openedProvinceOptions`。收藏与错题集合练习保持纯刷题，不开放交卷（`canSubmit: false`）。
+
+### 练习报告
+
+`/practice/:paperId/result/:submissionId` 使用 `PracticeResultView`，读取题集与本次交卷详情。宽屏并排展示题号与详情，小屏上下排列。题号按题集原分组和题序紧凑换行，随整页滚动。支持全部、需复习和主观判分三个筛选。需复习包含错误、未作答、待评分及自动判分有失分或异常的题。没有逐题评分依据的历史已判分题可在主观判分筛选中查看。筛选和切题只更改页内状态。
+
+- 客观题同时展示我的答案、正确答案、选项与解析，选项标记复用作答判分的解析规则。主观题对照展示我的答案和参考答案，默认取 `aiAnswer || correctAnswer`，有 `aiMemoAnswer` 时可切换背诵简答。作答和参考答案按纯文本保留换行。
+- 逐题分数、采分点命中与异常说明来自交卷的 `subjectiveGrading`，标记为「自动判分」。总分与主观得分取服务端汇总，即使经过人工自评也保留逐题自动判分依据。选答分组在对应题目旁显示选答规则。
+- 已判分时通过「微调评分」开启人工自评。历史未判分记录进入「主观判分」即显示自评。自评仅可选本次已作答的主观题，按掌握、部分掌握、未掌握分别给 100%、50%、0%。服务端按提交的评级重算整份报告，界面在评完全部已作答主观题后才显示预计分数和开放提交，避免漏掉题目。选答计分和无分值题集的均分规则见 [Client API](client-api.md#交卷与结果)。失败保留草稿，成功以回执更新得分。科目评估不依赖人工自评。
 
 ## 浏览器存储与账号隔离
 
