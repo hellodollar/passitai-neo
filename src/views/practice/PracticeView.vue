@@ -43,7 +43,6 @@ import {
 import {
   getPreviewOptions,
   getQuestionOptions,
-  getReferenceAnswer,
   isAnswerCorrect,
   isChoiceQuestionType,
 } from '@/utils/practice/question'
@@ -264,7 +263,7 @@ const wrongCount = computed(
       return (
         question &&
         isChoiceQuestionType(question.questionType) &&
-        Boolean(getReferenceAnswer(question)) &&
+        Boolean(question.correctAnswer) &&
         !isAnswerCorrect(record, question)
       )
     }).length,

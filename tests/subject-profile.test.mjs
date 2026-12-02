@@ -153,7 +153,7 @@ test('个人科目画像、规则评估、历史分页与 AI 补强卷接口路�
   assert.equal(calls[4].method, 'DELETE')
 })
 
-test('Quick Score 评估快照与错题特征画像字段完整透传', async () => {
+test('综合评估快照与错题特征画像字段完整透传', async () => {
   responseData = {
     id: 'evl999999999999',
     subjectCode: 'GD-15043',

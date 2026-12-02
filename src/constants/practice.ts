@@ -12,21 +12,49 @@ import type {
   SubjectiveSelfGradeRating,
 } from '@/types'
 
-export const RESULT_STATUS_LABELS: Record<PracticeResultQuestionStatus, string> = {
-  correct: '回答正确',
-  wrong: '回答错误',
-  unanswered: '未作答',
-  pending: '待评分',
-  graded: '已判分',
+export const RESULT_STATUS_META: Record<
+  PracticeResultQuestionStatus,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  correct: {
+    label: '正确',
+    badgeClass: 'bg-success/10 text-success dark:bg-success/15',
+    dotClass: 'bg-success',
+  },
+  wrong: {
+    label: '错误',
+    badgeClass: 'bg-error/10 text-error dark:bg-error/15',
+    dotClass: 'bg-error',
+  },
+  unanswered: {
+    label: '未作答',
+    badgeClass: 'bg-base-200/65 text-base-content/70 dark:bg-base-300/45',
+    dotClass: 'border border-base-300 bg-base-100 dark:bg-base-200',
+  },
+  pending: {
+    label: '待评分',
+    badgeClass: 'bg-warning/10 text-warning dark:bg-warning/15',
+    dotClass: 'bg-warning',
+  },
+  graded: {
+    label: '已判分',
+    badgeClass: 'bg-primary/10 text-primary dark:bg-primary/15',
+    dotClass: 'bg-primary',
+  },
 }
 
-/** 主观题自动判分采分点命中徽标样式（绿 full / 黄 partial / 灰 miss）。 */
-export const SUBJECTIVE_GRADING_POINT_BADGE_CLASSES: Record<SubjectiveGradingPointStatus, string> =
-  {
-    full: 'bg-success/10 text-success dark:bg-success/15',
-    partial: 'bg-warning/10 text-warning dark:bg-warning/15',
-    miss: 'bg-base-200/80 text-base-content/55 dark:bg-base-300/50',
-  }
+/** 主观题自动判分采分点命中展示文案与徽标样式（绿 full / 黄 partial / 灰 miss）。 */
+export const SUBJECTIVE_GRADING_POINT_META: Record<
+  SubjectiveGradingPointStatus,
+  { label: string; badgeClass: string }
+> = {
+  full: { label: '命中', badgeClass: 'bg-success/10 text-success dark:bg-success/15' },
+  partial: { label: '部分命中', badgeClass: 'bg-warning/10 text-warning dark:bg-warning/15' },
+  miss: {
+    label: '未命中',
+    badgeClass: 'bg-base-200/80 text-base-content/55 dark:bg-base-300/50',
+  },
+}
 
 export const SUBJECTIVE_GRADING_REASON_MESSAGES: Record<SubjectiveGradingReason, string> = {
   empty: '未填写作答内容，未计分',
@@ -80,13 +108,58 @@ export const TRAINING_MASTERY_BADGE_CLASSES: Record<TrainingMasteryLevel, string
   mastered: 'bg-success/10 text-success dark:bg-success/15',
 }
 
-/** 练习资源类型统一图标映射（首页四类入口与评价详情「训练能力」共用）。 */
-export const PRACTICE_RESOURCE_ICONS: Record<PracticeResourceType, LucideIcon> = {
-  baseline: Target,
-  mockExams: Timer,
-  pastExams: History,
-  aiEnhance: Sparkles,
+/** 练习资源类型统一图标、短名与语义色映射（首页四类入口与评估详情「训练能力」共用）。 */
+export const PRACTICE_RESOURCE_META: Record<
+  PracticeResourceType,
+  {
+    shortLabel: string
+    icon: LucideIcon
+    tileClass: string
+    activeIconClass: string
+    barClass: string
+    toneClass: string
+  }
+> = {
+  baseline: {
+    shortLabel: '基础',
+    icon: Target,
+    tileClass: 'bg-primary/10 text-primary',
+    activeIconClass: 'text-primary',
+    barClass: 'bg-primary',
+    toneClass: 'text-primary/75',
+  },
+  mockExams: {
+    shortLabel: '模拟',
+    icon: Timer,
+    tileClass: 'bg-accent/10 text-accent',
+    activeIconClass: 'text-accent',
+    barClass: 'bg-accent',
+    toneClass: 'text-accent/75',
+  },
+  pastExams: {
+    shortLabel: '真题',
+    icon: History,
+    tileClass: 'bg-info/10 text-info',
+    activeIconClass: 'text-info',
+    barClass: 'bg-info',
+    toneClass: 'text-info/75',
+  },
+  aiEnhance: {
+    shortLabel: '补强',
+    icon: Sparkles,
+    tileClass: 'bg-ai/10 text-ai',
+    activeIconClass: 'text-ai',
+    barClass: 'bg-ai',
+    toneClass: 'text-ai/75',
+  },
 }
+
+export const TRAINING_ABILITY_SLOT_ORDER: readonly PracticeResourceType[] = [
+  'baseline',
+  'pastExams',
+  'mockExams',
+  'aiEnhance',
+]
 
 /** 首页概览与评价详情共用的指标顺序与展示名称。 */
 export const SUBJECT_PRACTICE_STATS = [

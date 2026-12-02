@@ -147,7 +147,7 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
   )
 })
 
-test('选答题自评预计得分按最高 answerCount 题汇总封顶，已自评后题目状态更新为 graded', () => {
+test('选答题自评预计得分按最高 answerCount 题汇总封顶，人工自评后题目状态更新为 graded', () => {
   const toEssay = (id) => ({
     id,
     subjectCode: 'GD-15043',

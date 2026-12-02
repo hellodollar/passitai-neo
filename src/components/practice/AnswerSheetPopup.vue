@@ -5,11 +5,7 @@ import { computed, nextTick, ref } from 'vue'
 import BasePopup from '@/components/common/BasePopup.vue'
 import type { PracticeAnswerRecord, QuestionListItem } from '@/types'
 import { isSelectiveGroup, type AnswerSheetGroup } from '@/utils/practice/paper'
-import {
-  getReferenceAnswer,
-  isAnswerCorrect,
-  isChoiceQuestionType,
-} from '@/utils/practice/question'
+import { isAnswerCorrect, isChoiceQuestionType } from '@/utils/practice/question'
 
 /** 答题卡：完整题号按题型连续展示，仅题号区滚动。 */
 const props = defineProps<{
@@ -47,7 +43,7 @@ const visibleGroups = computed(() => props.groups.filter((group) => group.questi
 function questionResultLabel(question: QuestionListItem) {
   const record = props.answerRecords[question.id]
   if (!record) return '未答'
-  if (!isChoiceQuestionType(question.questionType) || !getReferenceAnswer(question)) return '已答'
+  if (!isChoiceQuestionType(question.questionType) || !question.correctAnswer) return '已答'
   return isAnswerCorrect(record, question) ? '正确' : '错误'
 }
 
@@ -56,7 +52,7 @@ function questionResultClasses(question: QuestionListItem, current: boolean) {
   let content = 'bg-base-100 text-base-content/70'
   let border = 'border-base-300'
   if (record) {
-    if (!isChoiceQuestionType(question.questionType) || !getReferenceAnswer(question)) {
+    if (!isChoiceQuestionType(question.questionType) || !question.correctAnswer) {
       content = 'bg-secondary/10 text-secondary'
       border = 'border-secondary/30'
     } else if (isAnswerCorrect(record, question)) {

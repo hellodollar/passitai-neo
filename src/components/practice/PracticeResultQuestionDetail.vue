@@ -3,12 +3,12 @@ import { AlertTriangle, CircleCheck, CircleX } from '@lucide/vue'
 import { computed, ref } from 'vue'
 
 import {
-  SUBJECTIVE_GRADING_POINT_BADGE_CLASSES,
+  SUBJECTIVE_GRADING_POINT_META,
   SUBJECTIVE_GRADING_REASON_MESSAGES,
   SUBJECTIVE_REFERENCE_ANSWER_TABS,
   type SubjectiveReferenceAnswerMode,
 } from '@/constants/practice'
-import type { PracticeResultQuestion, SubjectiveGradingPointStatus } from '@/types'
+import type { PracticeResultQuestion } from '@/types'
 import {
   formatQuestionText,
   getSubjectiveReferenceAnswer,
@@ -24,12 +24,6 @@ const userAnswer = computed(() => formatQuestionText(props.question.userAnswer))
 const referenceAnswer = computed(() =>
   getSubjectiveReferenceAnswer(props.question, answerMode.value),
 )
-
-const pointLabels: Record<SubjectiveGradingPointStatus, string> = {
-  full: '命中',
-  partial: '部分命中',
-  miss: '未命中',
-}
 
 function optionBadgeClasses(option: { chosen: boolean; correct: boolean }) {
   if (option.correct) return 'bg-success/10 text-success dark:bg-success/15'
@@ -208,9 +202,9 @@ function optionBadgeClasses(option: { chosen: boolean; correct: boolean }) {
           <span class="min-w-0 wrap-anywhere text-base-content">{{ point.label }}</span>
           <span
             class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-            :class="SUBJECTIVE_GRADING_POINT_BADGE_CLASSES[point.status]"
+            :class="SUBJECTIVE_GRADING_POINT_META[point.status].badgeClass"
           >
-            {{ pointLabels[point.status] }}
+            {{ SUBJECTIVE_GRADING_POINT_META[point.status].label }}
           </span>
         </li>
       </ul>

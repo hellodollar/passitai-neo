@@ -25,14 +25,14 @@ import {
 } from '@/api/subject-profile'
 import BasePopup from '@/components/common/BasePopup.vue'
 import {
-  PRACTICE_RESOURCE_ICONS,
+  PRACTICE_RESOURCE_META,
   SUBJECT_PRACTICE_STATS,
+  TRAINING_ABILITY_SLOT_ORDER,
   TRAINING_MASTERY_BADGE_CLASSES,
 } from '@/constants/practice'
 import { questionTypeLabels } from '@/generated/domain-values'
 import {
   trainingMasteryLabels,
-  type PracticeResourceType,
   type TrainingMasteryLevel,
 } from '@/generated/practice-resource-values'
 import { useAuthStore } from '@/stores/auth'
@@ -93,33 +93,6 @@ let historyController: AbortController | null = null
 
 const HISTORY_LIMIT = 10
 
-const TRAINING_ABILITY_SLOTS: ReadonlyArray<{
-  key: PracticeResourceType
-  label: string
-  icon: LucideIcon
-  tone: string
-}> = [
-  {
-    key: 'baseline',
-    label: '基础',
-    icon: PRACTICE_RESOURCE_ICONS.baseline,
-    tone: 'text-primary/75',
-  },
-  {
-    key: 'pastExams',
-    label: '真题',
-    icon: PRACTICE_RESOURCE_ICONS.pastExams,
-    tone: 'text-info/75',
-  },
-  {
-    key: 'mockExams',
-    label: '模拟',
-    icon: PRACTICE_RESOURCE_ICONS.mockExams,
-    tone: 'text-accent/75',
-  },
-  { key: 'aiEnhance', label: '补强', icon: PRACTICE_RESOURCE_ICONS.aiEnhance, tone: 'text-ai/75' },
-]
-
 const canClose = computed(() => !evaluating.value && generatingIndex.value === null)
 
 const headerTitle = computed(() => {
@@ -160,18 +133,9 @@ const memoryNeedsReview = computed(() => {
   return retention !== undefined && retention < 0.95
 })
 
-/** 仅用于缺失服务端档位字段的历史评估快照兜底，阈值严格对齐后端 60/75/88。 */
-function fallbackMasteryLevel(score: number): TrainingMasteryLevel {
-  if (score >= 88) return 'mastered'
-  if (score >= 75) return 'familiar'
-  if (score >= 60) return 'aware'
-  return 'weak'
-}
-
 const trainingAbilityItems = computed(() => {
   const snapshot = evidence.value
   if (!snapshot) return []
-  const qs = snapshot.quickScore
   const items: Array<{
     key: string
     label: string
@@ -180,18 +144,20 @@ const trainingAbilityItems = computed(() => {
     tone: string
   }> = []
 
-  for (const { key, label, icon, tone } of TRAINING_ABILITY_SLOTS) {
-    const score = qs?.[key] ?? snapshot.slotScores?.[key]
-    const level =
-      snapshot.slotLevels?.[key] ?? (score !== undefined ? fallbackMasteryLevel(score) : undefined)
-    if (level !== undefined) {
-      items.push({ key, label, level, icon, tone })
-    }
+  for (const key of TRAINING_ABILITY_SLOT_ORDER) {
+    const level = snapshot.slotLevels?.[key]
+    if (level === undefined) continue
+    const meta = PRACTICE_RESOURCE_META[key]
+    items.push({
+      key,
+      label: meta.shortLabel,
+      level,
+      icon: meta.icon,
+      tone: meta.toneClass,
+    })
   }
 
-  const structureLevel =
-    snapshot.paperStructureLevel ??
-    (qs && qs.paperStructure !== undefined ? fallbackMasteryLevel(qs.paperStructure) : undefined)
+  const structureLevel = snapshot.paperStructureLevel
   if (structureLevel !== undefined) {
     items.push({
       key: 'paperStructure',
@@ -222,12 +188,6 @@ const hasWeaknessProfile = computed(() => {
 const hasSymptoms = computed(
   () => (activeEvaluation.value?.diagnosis.gaps.length ?? 0) > 0 || hasWeaknessProfile.value,
 )
-
-function formatCompactTime(iso: string) {
-  const full = formatShanghaiDateTime(iso)
-  const currentYear = `${new Date().getFullYear()}-`
-  return full.startsWith(currentYear) ? full.slice(currentYear.length) : full
-}
 
 function severityIconClass(severity: EvaluationGapSeverity) {
   if (severity === 'high') return 'text-primary/75'
@@ -603,7 +563,7 @@ onBeforeUnmount(cancelPendingRequests)
                     class="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-base-content/55"
                   >
                     <Clock :size="12" aria-hidden="true" />
-                    {{ formatCompactTime(activeEvaluation.createdAt) }}
+                    {{ formatShanghaiDateTime(activeEvaluation.createdAt) }}
                   </span>
                 </div>
 
@@ -1065,7 +1025,7 @@ onBeforeUnmount(cancelPendingRequests)
                     </span>
                   </div>
                   <p class="mt-1 text-xs tabular-nums text-base-content/55">
-                    {{ formatCompactTime(item.createdAt) }}
+                    {{ formatShanghaiDateTime(item.createdAt) }}
                   </p>
                 </div>
                 <ChevronRight :size="15" class="shrink-0 text-base-content/30" aria-hidden="true" />

@@ -3,8 +3,10 @@ import test from 'node:test'
 
 import { loadSource } from './helpers/load-source.mjs'
 
-const { formatProfileScore, summarizeRecentPracticeVolume, summarizeResourceTotals } =
-  await loadSource('utils/practice/home-stats.ts')
+const { formatProfileScore, summarizeRecentPracticeVolume } = await loadSource(
+  'utils/practice/home-stats.ts',
+)
+const { diffShanghaiCalendarDays, getShanghaiDayGroup } = await loadSource('utils/date.ts')
 const { fetchPracticeRecords } = await loadSource('api/practice.ts')
 
 test('分数展示保留零分和满分，小数统一保留一位', () => {
@@ -14,52 +16,36 @@ test('分数展示保留零分和满分，小数统一保留一位', () => {
   assert.equal(formatProfileScore(88.24), '88.2')
 })
 
-test('题集与题量汇总按 paper.id 去重，避免跨槽位重复计数', () => {
-  const totals = summarizeResourceTotals([
-    {
-      id: 'res1',
-      name: '基准能力',
-      type: 'baseline',
-      list: [
-        { id: 'pap1', questionCount: 100 },
-        { id: 'pap2', questionCount: 50 },
-      ],
-    },
-    {
-      id: 'res2',
-      name: '历年真题',
-      type: 'pastExams',
-      list: [
-        { id: 'pap2', questionCount: 50 },
-        { id: 'pap3', questionCount: 200 },
-      ],
-    },
-  ])
-  assert.deepEqual(totals, { paperCount: 3, questionCount: 350 })
+test('上海时区日历天差与日期分组正确处理跨日与非法时间', () => {
+  const now = new Date('2026-11-27T01:00:00+08:00')
+  assert.equal(diffShanghaiCalendarDays(new Date('2026-11-26T16:30:00Z'), now), 0)
+  assert.equal(diffShanghaiCalendarDays(new Date('2026-11-26T15:59:00Z'), now), 1)
+  assert.equal(getShanghaiDayGroup('2026-11-26T16:30:00Z', now), '今天')
+  assert.equal(getShanghaiDayGroup('2026-11-26T23:50:00+08:00', now), '昨天')
+  assert.equal(getShanghaiDayGroup('2026-11-25T23:50:00+08:00', now), '更早')
+  assert.equal(getShanghaiDayGroup('invalid', now), '更早')
 })
 
-test('今日、近 7 日与近 30 天累计练习按上海时区日历边界准确汇总', () => {
+test('今日与近 7 日累计练习按上海时区日历边界准确汇总', () => {
   const now = new Date('2026-11-27T10:00:00+08:00')
   const volume = summarizeRecentPracticeVolume(
     [
-      // 今天凌晨（上海时区）-> 计入今日、近 7 日与近 30 天
+      // 今天凌晨（上海时区）-> 计入今日与近 7 日
       { answeredCount: 40, createdAt: '2026-11-26T16:30:00Z' },
-      // 今天上午 -> 计入今日、近 7 日与近 30 天
+      // 今天上午 -> 计入今日与近 7 日
       { answeredCount: 60, createdAt: '2026-11-27T09:15:00+08:00' },
-      // 昨天 -> 计入近 7 日与近 30 天
+      // 昨天 -> 计入近 7 日
       { answeredCount: 120, createdAt: '2026-11-26T23:50:00+08:00' },
-      // 7 天前（超出 7 日窗口、在 30 天内）-> 只计入近 30 天
-      { answeredCount: 50, createdAt: '2026-11-20T12:00:00+08:00' },
-      // 29 天前（边界内）-> 只计入近 30 天
-      { answeredCount: 80, createdAt: '2026-10-29T08:00:00+08:00' },
-      // 30 天前（超出 30 天窗口）-> 不计入
-      { answeredCount: 500, createdAt: '2026-10-28T23:59:00+08:00' },
+      // 6 天前（边界内）-> 计入近 7 日
+      { answeredCount: 30, createdAt: '2026-11-21T00:10:00+08:00' },
+      // 7 天前（超出 7 日窗口）-> 不计入
+      { answeredCount: 50, createdAt: '2026-11-20T23:59:00+08:00' },
       // 非法时间忽略
       { answeredCount: 99, createdAt: 'invalid' },
     ],
     now,
   )
-  assert.deepEqual(volume, { todayAnswered: 100, weeklyAnswered: 220, monthlyAnswered: 350 })
+  assert.deepEqual(volume, { todayAnswered: 100, weeklyAnswered: 250 })
 })
 
 test('fetchPracticeRecords 正确拼接科目、分页参数并透传 AbortSignal', async () => {

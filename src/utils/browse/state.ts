@@ -1,5 +1,5 @@
 import { STORAGE_KEYS } from '@/constants/app'
-import { formatShanghaiDate } from '@/utils/date'
+import { diffShanghaiCalendarDays } from '@/utils/date'
 
 /** 收录时间文案：按 刚刚（1 小时内）、今天、昨天、近 7 天、更早分档展示。 */
 export function formatCollectedTimeText(lastCollectedAt: string, now = new Date()) {
@@ -7,10 +7,7 @@ export function formatCollectedTimeText(lastCollectedAt: string, now = new Date(
   if (Number.isNaN(collectedAt.getTime())) return ''
   if (now.getTime() - collectedAt.getTime() < 3_600_000) return '刚刚'
 
-  const dayDiff = Math.round(
-    (Date.parse(formatShanghaiDate(now)) - Date.parse(formatShanghaiDate(collectedAt))) /
-      86_400_000,
-  )
+  const dayDiff = diffShanghaiCalendarDays(collectedAt, now)
   if (dayDiff <= 0) return '今天'
   if (dayDiff === 1) return '昨天'
   if (dayDiff < 7) return '近 7 天'

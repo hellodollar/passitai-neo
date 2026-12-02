@@ -17,12 +17,11 @@ import PageHeader from '@/components/common/PageHeader.vue'
 import PracticeResultQuestionDetail from '@/components/practice/PracticeResultQuestionDetail.vue'
 import SubjectEvaluationPopup from '@/components/subject-profile/SubjectEvaluationPopup.vue'
 import { usePracticeResult } from '@/composables/usePracticeResult'
-import { RESULT_STATUS_LABELS, SUBJECTIVE_SELF_GRADE_OPTIONS } from '@/constants/practice'
+import { RESULT_STATUS_META, SUBJECTIVE_SELF_GRADE_OPTIONS } from '@/constants/practice'
 import { questionTypeLabels } from '@/generated/domain-values'
 import { useAuthStore } from '@/stores/auth'
 import type {
   PracticeResultQuestion,
-  PracticeResultQuestionStatus,
   SubjectiveSelfGradeRating,
   UserSubjectEvaluation,
 } from '@/types'
@@ -62,30 +61,6 @@ const evaluationPopupOpen = ref(false)
 const latestEvaluation = ref<UserSubjectEvaluation | null>(null)
 const evaluatingSubject = ref(false)
 let evaluationRequest = 0
-
-const statusStyles: Record<PracticeResultQuestionStatus, string> = {
-  correct: 'bg-success/10 text-success dark:bg-success/15',
-  wrong: 'bg-error/10 text-error dark:bg-error/15',
-  unanswered: 'bg-base-200/65 text-base-content/70 dark:bg-base-300/45',
-  pending: 'bg-warning/10 text-warning dark:bg-warning/15',
-  graded: 'bg-primary/10 text-primary dark:bg-primary/15',
-}
-
-const legendLabels: Record<PracticeResultQuestionStatus, string> = {
-  correct: '正确',
-  wrong: '错误',
-  unanswered: '未答',
-  pending: '待评分',
-  graded: '已判分',
-}
-
-const legendDotStyles: Record<PracticeResultQuestionStatus, string> = {
-  correct: 'bg-success',
-  wrong: 'bg-error',
-  unanswered: 'border border-base-300 bg-base-100 dark:bg-base-200',
-  pending: 'bg-warning',
-  graded: 'bg-primary',
-}
 
 const questions = computed(() => result.value?.questions ?? [])
 const subjectiveQuestions = computed(() =>
@@ -222,7 +197,7 @@ async function handleSubmitSelfGrade() {
   if (ok) {
     adjustingScore.value = false
     selfGradeRatings.value = {}
-    showSuccessToast('主观评分已更新，得分与科目画像已同步')
+    showSuccessToast('主观评分已更新')
   }
 }
 
@@ -535,14 +510,14 @@ onScopeDispose(() => evaluationRequest++)
                     type="button"
                     class="relative flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-all duration-150 active:scale-95"
                     :class="[
-                      statusStyles[question.status],
+                      RESULT_STATUS_META[question.status].badgeClass,
                       {
                         'ring-2 ring-primary ring-offset-1 ring-offset-base-100 dark:ring-offset-base-200':
                           activeQuestion?.id === question.id,
                       },
                     ]"
                     :aria-pressed="activeQuestion?.id === question.id"
-                    :aria-label="`第 ${question.index} 题，${RESULT_STATUS_LABELS[question.status]}${selfGradeRatings[question.id] ? '，已选自评' : ''}`"
+                    :aria-label="`第 ${question.index} 题，${RESULT_STATUS_META[question.status].label}${selfGradeRatings[question.id] ? '，已选自评' : ''}`"
                     @click="selectQuestion(question)"
                   >
                     {{ question.index }}
@@ -566,10 +541,10 @@ onScopeDispose(() => evaluationRequest++)
               >
                 <span
                   class="size-1.5 rounded-full"
-                  :class="legendDotStyles[status]"
+                  :class="RESULT_STATUS_META[status].dotClass"
                   aria-hidden="true"
                 ></span>
-                {{ legendLabels[status] }}
+                {{ RESULT_STATUS_META[status].label }}
               </span>
             </div>
           </section>
@@ -588,9 +563,9 @@ onScopeDispose(() => evaluationRequest++)
                   <span>{{ questionTypeLabels[activeQuestion.questionType] }}</span>
                   <span
                     class="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-                    :class="statusStyles[activeQuestion.status]"
+                    :class="RESULT_STATUS_META[activeQuestion.status].badgeClass"
                   >
-                    {{ RESULT_STATUS_LABELS[activeQuestion.status] }}
+                    {{ RESULT_STATUS_META[activeQuestion.status].label }}
                   </span>
                 </div>
                 <button

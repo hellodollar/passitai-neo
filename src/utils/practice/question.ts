@@ -133,10 +133,6 @@ function parseChoiceAnswerValues(value: string | string[]) {
   return tokens.length === 1 && /^[A-H]{2,8}$/.test(tokens[0]!) ? [...tokens[0]!] : tokens
 }
 
-export function getReferenceAnswer(question: QuestionContent | undefined) {
-  return question?.correctAnswer ?? ''
-}
-
 /** 选择题（单选/多选/判断）可本地判分；其余题型交卷后待服务端批阅。 */
 export function isChoiceQuestionType(type: QuestionType | undefined): boolean {
   return type === 'single' || type === 'multiple' || type === 'judge'
@@ -167,11 +163,11 @@ export function getCorrectOptionValues(
   options = getQuestionOptions(question),
 ) {
   if (!question) return []
-  return resolveOptionValues(getReferenceAnswer(question), question, options)
+  return resolveOptionValues(question.correctAnswer ?? '', question, options)
 }
 
 export function isAnswerCorrect(record: PracticeAnswerRecord, question: QuestionContent) {
-  const reference = getReferenceAnswer(question).trim()
+  const reference = (question.correctAnswer ?? '').trim()
   if (!reference) return false
   const isChoice = isChoiceQuestionType(question.questionType)
   const options = isChoice ? getQuestionOptions(question) : []

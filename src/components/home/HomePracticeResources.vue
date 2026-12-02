@@ -17,7 +17,7 @@ import { deleteAiEnhancePaper, generateAiEnhancePaper } from '@/api/subject-prof
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import BasePopup from '@/components/common/BasePopup.vue'
 import { useLocalPracticeRecords } from '@/composables/useLocalPracticeRecords'
-import { PRACTICE_RESOURCE_ICONS, TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
+import { PRACTICE_RESOURCE_META, TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
 import type { DomainValue } from '@/generated/domain-values'
 import {
   aiEnhanceLabels,
@@ -73,44 +73,8 @@ const deleting = ref(false)
 
 let mutationSequence = 0
 
-/** 练习资源类型固定图标与语义色映射，约定见 docs/frontend-contract.md「首页练习资源模板」。 */
-const resourceStyleMap: Record<
-  PracticeResourceType,
-  {
-    icon: LucideIcon
-    tileClass: string
-    activeIconClass: string
-    barClass: string
-  }
-> = {
-  baseline: {
-    icon: PRACTICE_RESOURCE_ICONS.baseline,
-    tileClass: 'bg-primary/10 text-primary',
-    activeIconClass: 'text-primary',
-    barClass: 'bg-primary',
-  },
-  mockExams: {
-    icon: PRACTICE_RESOURCE_ICONS.mockExams,
-    tileClass: 'bg-accent/10 text-accent',
-    activeIconClass: 'text-accent',
-    barClass: 'bg-accent',
-  },
-  pastExams: {
-    icon: PRACTICE_RESOURCE_ICONS.pastExams,
-    tileClass: 'bg-info/10 text-info',
-    activeIconClass: 'text-info',
-    barClass: 'bg-info',
-  },
-  aiEnhance: {
-    icon: PRACTICE_RESOURCE_ICONS.aiEnhance,
-    tileClass: 'bg-ai/10 text-ai',
-    activeIconClass: 'text-ai',
-    barClass: 'bg-ai',
-  },
-}
-
 const baselinePaperIcons: Record<Paper['type'], LucideIcon> = {
-  pointCoverage: PRACTICE_RESOURCE_ICONS.baseline,
+  pointCoverage: PRACTICE_RESOURCE_META.baseline.icon,
   highFrequency: Zap,
   errorTarget: ScanSearch,
   realSource: FileText,
@@ -381,11 +345,11 @@ onBeforeUnmount(() => {
             @click="selectedType = resource.type"
           >
             <component
-              :is="resourceStyleMap[resource.type].icon"
+              :is="PRACTICE_RESOURCE_META[resource.type].icon"
               :size="15"
               :class="
                 activeResource?.id === resource.id
-                  ? resourceStyleMap[resource.type].activeIconClass
+                  ? PRACTICE_RESOURCE_META[resource.type].activeIconClass
                   : 'text-base-content/55'
               "
               aria-hidden="true"
@@ -501,10 +465,10 @@ onBeforeUnmount(() => {
             >
               <span
                 class="flex size-9 shrink-0 items-center justify-center rounded-xl"
-                :class="resourceStyleMap[activeResource.type].tileClass"
+                :class="PRACTICE_RESOURCE_META[activeResource.type].tileClass"
                 aria-hidden="true"
               >
-                <component :is="resourceStyleMap[activeResource.type].icon" :size="16" />
+                <component :is="PRACTICE_RESOURCE_META[activeResource.type].icon" :size="16" />
               </span>
 
               <span class="min-w-0 flex-1">
@@ -542,7 +506,7 @@ onBeforeUnmount(() => {
                 >
                   <span
                     class="block h-full rounded-full transition-all"
-                    :class="resourceStyleMap[activeResource.type].barClass"
+                    :class="PRACTICE_RESOURCE_META[activeResource.type].barClass"
                     :style="{ width: `${getAnsweredPercent(paper)}%` }"
                   ></span>
                 </span>
@@ -579,13 +543,13 @@ onBeforeUnmount(() => {
           class="flex size-12 items-center justify-center rounded-2xl"
           :class="
             activeResource
-              ? resourceStyleMap[activeResource.type].tileClass
+              ? PRACTICE_RESOURCE_META[activeResource.type].tileClass
               : 'bg-base-200/75 text-base-content/55 dark:bg-base-300/50'
           "
           aria-hidden="true"
         >
           <component
-            :is="activeResource ? resourceStyleMap[activeResource.type].icon : Sparkles"
+            :is="activeResource ? PRACTICE_RESOURCE_META[activeResource.type].icon : Sparkles"
             :size="24"
           />
         </span>

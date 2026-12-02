@@ -204,7 +204,7 @@ interface ChangeEmailBody {
 | GET | `/api/subjects?provinceCode=440000&majorCode=120206` | 分页获取某省及全国通用（`CN-`）的可用科目 |
 | GET | `/api/subjects/:code?provinceCode=440000` | 按完整业务码读取科目详情（`provinceCode` 选填，用于全国通用科查询省级考期） |
 
-列表 `provinceCode` 必填（具体省份代码），`majorCode` 选填，另支持 `page / limit / keyword`；服务端自动合并返回该省专属科目（如 `GD-*`）与归属对应专业的全国通用科目（`CN-*`，`provinceCode = '000000'`）。
+列表 `provinceCode` 必填（具体省份代码），`majorCode` 选填，另支持 `page / limit / keyword`；服务端返回该省专属科目（如 `GD-*`），以及在该省已确认的专业骨架中挂载、同时归属该专业的全国通用科目（`CN-*`，`provinceCode = '000000'`）。
 只返回启用、开考且未删除记录；传专业时还要求该专业可用。
 科目字段为 `id / code / originCode / provinceCode / majorCodes / name / credit / examType`。
 详情另返回 `nextExam: { period, examDate } | null`：省级科目按科目自身省份查询最近未来考期；全国通用科目（`provinceCode = '000000'`）按查询参数 `provinceCode`（未传时自动回退当前用户 `examPlan.provinceCode`）查询该省最近未来考期。
@@ -229,7 +229,7 @@ interface ChangeEmailBody {
 每个 `items` 含 `id / subjectCode / knowledgePoints / title / type / A / B / C / D / E / F / correctAnswer / aiAnswer / aiMemoAnswer / explanation`，保持分组和题序。
 相似题接口返回 `{ questionId, subjectCode, knowledgePoints, primaryPoint, items }`（每条含 `matchType: 'duplicate' | 'similar'`、`knowledgePoints` 与 `matchedPointKeys`；未打标题目也可通过指纹命中重复/同选项混淆题）；仅返回当前用户可见的启用题目，不含来源原文与指纹字段。
 `correctAnswer` 为正确/参考答案字符串，`aiAnswer` 为 AI 润色完整答案或 null，`aiMemoAnswer` 为 AI 提炼的背诵精简答案或 null（仅文字主观题有值，便于报告页与解析页切换背诵视图），`explanation` 为解析字符串或 null，用于练习确认后的即时对错反馈与解析展示；选择题沿用现有答案格式。
-当题集包含缺失或过期的文字主观题采分点规则时，`GET /api/practice/papers/:paperId` 仍零阻塞立即返回题目，同时通过异步后台任务调用 `mini` 档位提取采分点（`gradingRubric`）与背诵精简答案（`aiMemoAnswer`）并回填 D1 与 COS 侧车（客户端响应不暴露内部 `gradingRubric`）；若用户极速交卷时异步清洗尚未落库，`POST /submissions` 会对本次已作答的待清洗主观题做一次有界补洗，AI 不可用时自动降级本地分词启发式算分，绝不阻塞交卷。
+`GET /api/practice/papers/:paperId` 读取已有题目、答案和背诵精简答案。内部采分点规则由服务端用于交卷判分，缺失或过期时用参考答案在本地拆解要点。题集主观题清洗由管理员发起。
 不返回来源原文、指纹或其他用户资料。题目必须同科目、归属兼容、启用且未删除。
 存在缺题、重复题、无效分组或题型冲突时返回 409，不静默丢题。空题集不能作为启用题集读取。
 
@@ -238,7 +238,7 @@ Neo 首页按科目加载练习模板，从模板的 `list` 获取可打开的�
 
 ## 4. 练习模块
 
-考试计划、练习模板和刷题设置已可用。交卷记录等待后续表对接。
+考试计划、练习资源、刷题设置和已交卷记录均可用。
 
 - `paper`：固定的试卷资源。
 - `record`：用户的一次练习记录。
@@ -271,7 +271,7 @@ Neo 和 Desktop 的报考省份按此顺序展示：北京（`110000`）、上�
 
 候选专业由 `GET /api/options/majors` 按省份和学历下发，要求该省至少有一门可用关联科目。
 某省暂无匹配题库数据时返回空列表。客户端省份选项由 API 常量生成。
-已有考试计划读取时按现有题库状态解析；新建或替换计划时校验当前开放范围。
+读取、新建或替换考试计划均按报考省份校验所选科目。全国通用科目须在该省已确认的专业骨架中挂载至所选专业。新建或替换时还校验专业在该省的可选范围。
 
 #### 保存
 
@@ -334,7 +334,7 @@ interface SubmitPracticePaperBody {
 ```
 
 服务端只接受当前用户可读取的启用题集（且所属科目启用并开考），校验每道答案对应题集内的有效题目及选项。
-每次新交卷都在 `0015 user_practice_records` 创建一条已交卷记录，即时完成**客观题（单选 / 多选 / 判断）与主观题（名词解释 / 简答 / 论述，纯本地零 AI 采分点引擎）**自动判分与统计固化，并同步重算当前用户在该科目的个人画像（`0016 user_subject_profiles`）：
+每次新交卷都在 `0015 user_practice_records` 创建一条已交卷记录，即时完成**客观题（单选 / 多选 / 判断）与主观题（名词解释 / 简答 / 论述，纯本地零 AI 采分点引擎）**自动判分与统计固化。后续读取个人画像或发起评估时，根据最新交卷和自评记录刷新 `0016 user_subject_profiles`。交卷分数口径如下。
 - `objectiveScore`：当所有客观题分组都配置了 `perScore` 时按题累加（支持小数分），否则为 `null`；
 - `subjectiveScore`：纯客观题集为 `null`；含主观题的题集交卷即由本地采分点引擎（优先读取 `questions.gradingRubric`，为空时按 `correctAnswer` 自动拆解要点、防抄题干/乱填与 0.5 分步长计分，支持选答题 `answerCount` 封顶）实时产出 `subjectiveScore`；
 - `score`：纯客观题集等于 `objectiveScore`；含主观题的题集直接等于 `objectiveScore + subjectiveScore`（无 `perScore` 时按 `100 / 总题数` 均分折算）。
@@ -388,7 +388,7 @@ interface SubjectiveSelfGradeBody {
 }
 ```
 
-- 服务端按题集分组 `perScore`（无 `perScore` 的 `custom` 题集按 `100 / 总题数` 均分）严格计算 `subjectiveScore` 与总分 `score`，写回 `0015 user_practice_records` 并即时重算 `0016` 用户科目画像，返回 HTTP `200` 与更新后的 `PracticeSubmission`。
+- 服务端按题集分组 `perScore`（无 `perScore` 的 `custom` 题集按 `100 / 总题数` 均分）严格计算 `subjectiveScore` 与总分 `score`，写回 `0015 user_practice_records` 后返回 HTTP `200` 与更新后的 `PracticeSubmission`。画像在下次读取或评估时反映自评结果。
 - 纯客观题集、传入非主观题或未作答题返回 HTTP `400`；非本人记录返回 HTTP `404`。
 
 结果页按 `submissionId` 获取本次记录；旧 `/api/practice/answer-sheet`、`/api/practice/submit`、`/api/practice/result` 均不提供。
@@ -400,7 +400,7 @@ interface SubjectiveSelfGradeBody {
 | GET | `/api/subjects/:code/profile` | 读取当前用户该科最新个人画像（`0016`）与最近一次评估摘要（无新交卷/错题/科目配置变动时按水位线直接复用，不重复重算） |
 | POST | `/api/subjects/:code/evaluate` | 触发一次纯规则估分、优劣诊断与修复推荐，写入不可变快照（`0017`）并回写 `latestEvaluationId`（HTTP `201`） |
 | GET | `/api/subjects/:code/evaluations?page=1&limit=10` | 分页读取该科历史评估快照（`limit` 默认 10、最大 50），按创建时间倒序返回 `{ total, items }`，用于提分曲线展示 |
-| POST | `/api/subjects/:code/ai-enhance/generate` | 基于当前用户画像、错题与科目考纲规则生成一份私有 `aiEnhance` 补强题集（`papers.ownerId = userId, sourceType = 'ai'`，HTTP `201`），即时同步 `0016` 画像与 `GET /api/practice/resources` |
+| POST | `/api/subjects/:code/ai-enhance/generate` | 基于当前用户画像、错题与科目考纲规则生成一份私有 `aiEnhance` 补强题集（`papers.ownerId = userId, sourceType = 'ai'`，HTTP `201`），练习资源即时可读，`0016` 画像在读取或发起评估时刷新 |
 | DELETE | `/api/subjects/:code/ai-enhance/papers/:paperId` | 软删除当前用户在该科目的私有 `aiEnhance` 补强题集（幂等），同步刷新 `0016` 画像 |
 
 三接口均校验 `:code` 为启用、开考且未删除的科目（否则返回 HTTP `404`）。
@@ -555,7 +555,7 @@ interface UserSubjectEvaluation {
     slotScores?: Partial<Record<PracticeResourceType, number>>
     slotLevels?: Partial<Record<PracticeResourceType, TrainingMasteryLevel>>
     subjectProfileGeneratedAt?: string | null
-    rawScore?: number // Quick Score 5 项卷面机械分（0–100）
+    rawScore?: number // Quick Score 5 项卷面综合分（0–100）
     memoryRetention?: number // 艾宾浩斯按考点平均记忆保鲜系数 R（默认 0.75–1.00）
     subjectivePassCapped?: boolean // 是否因主观题样本不足触发准备度文字档位封顶
     quickScore?: {
@@ -580,7 +580,7 @@ interface UserSubjectEvaluation {
 ```
 
 - 核心评估口径详见 [练习资源、用户画像与科目评估核心业务设计](design/practice-training-and-evaluation.md)（接口仅返回结构化得分与错题薄弱特征，不绑定特定前端可视化形态）：
-  - **Quick Score 唯一评价模型**：按 5 项默认权重（`baseline 0.40 / pastExams 0.20 / mockExams 0.15 / aiEnhance 0.15 / paperStructure 0.10`，后台未配置公共槽位自动归一化，已配置未练计 `0`）汇总卷面机械分 `rawScore`，再乘以按每个已练考点 `lastAt` 距今天数平均的 4 档记忆保鲜系数 `memoryRetention`（默认 `≤7天 1.00 / 8–14天 0.95 / 15–30天 0.85 / >30天 0.75`），一步产出 PassIt 最终得分 `estimatedScore = round1(rawScore × memoryRetention)`；
+  - **综合评估唯一评价模型**：按 5 项默认权重（`baseline 0.40 / pastExams 0.20 / mockExams 0.15 / aiEnhance 0.15 / paperStructure 0.10`，后台未配置公共槽位自动归一化，已配置未练计 `0`）汇总卷面综合分 `rawScore`，再乘以按每个已练考点 `lastAt` 距今天数平均的 4 档记忆保鲜系数 `memoryRetention`（默认 `≤7天 1.00 / 8–14天 0.95 / 15–30天 0.85 / >30天 0.75`），一步产出 PassIt 最终得分 `estimatedScore = round1(rawScore × memoryRetention)`；
   - **主观题底线保护**：当全局 `evaluation-model.passRule.requireSubjectiveForPass = true` 且科目含主观题但样本不足时，`readinessLevel` 最高封顶 `building`，并在 `diagnosis.gaps` 返回 `subjective_insufficient`（纯客观题科目自动豁免）；
   - **错题特征画像驱动千人千练**：`weaknessProfile` 与 `recommendations` 聚焦用户最关心的「薄弱知识点、历史错次、丢分题型（多选/主观）、顽固与混淆错题、超期未复习考点」，直接输出可执行动作（`paper`、`mistakes` 或携带 `enhanceType / pointKeys / questionTypes` 的 `aiGenerate`）。
 

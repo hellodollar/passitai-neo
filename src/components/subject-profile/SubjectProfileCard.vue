@@ -15,7 +15,7 @@ import type {
   UserSubjectEvaluation,
   UserSubjectProfile,
 } from '@/types'
-import { formatShanghaiDate } from '@/utils/date'
+import { diffShanghaiCalendarDays } from '@/utils/date'
 import { formatProfileScore, summarizeRecentPracticeVolume } from '@/utils/practice/home-stats'
 
 const props = withDefaults(
@@ -48,7 +48,6 @@ const reloadTick = ref(0)
 const recentVolume = ref<{
   todayAnswered: number
   weeklyAnswered: number
-  monthlyAnswered: number
 } | null>(null)
 const evaluationPopupOpen = ref(false)
 const popupInitialEvaluation = ref<UserSubjectEvaluation | null>(null)
@@ -121,7 +120,6 @@ const quickStartTarget = computed(() => {
 
 async function loadRecentVolume(subjectCode: string, signal: AbortSignal) {
   const collected: PracticeSubmissionSummary[] = []
-  const todayDayMs = Date.parse(formatShanghaiDate())
   for (let page = 1; page <= MAX_RECORDS_PAGES; page++) {
     const res = await fetchPracticeRecords({ subjectCode, page, limit: RECORDS_PAGE_LIMIT }, signal)
     if (signal.aborted) return null
@@ -131,10 +129,7 @@ async function loadRecentVolume(subjectCode: string, signal: AbortSignal) {
     if (!oldest) break
     const oldestDate = new Date(oldest.createdAt)
     if (Number.isNaN(oldestDate.getTime())) break
-    const dayDiff = Math.round(
-      (todayDayMs - Date.parse(formatShanghaiDate(oldestDate))) / 86_400_000,
-    )
-    if (dayDiff >= 30) break
+    if (diffShanghaiCalendarDays(oldestDate) >= 7) break
   }
   return summarizeRecentPracticeVolume(collected)
 }

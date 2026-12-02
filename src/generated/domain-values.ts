@@ -1,4 +1,4 @@
-// Generated from passitai-api/src/constants. Run pnpm sync in passitai-api.
+// Generated from passitai-api/src/shared/constants. Run pnpm sync in passitai-api.
 export const domainValues = {
   notificationStatus: ['draft', 'published', 'withdrawn'],
   dataStatus: ['enabled', 'disabled'],
@@ -33,9 +33,9 @@ export const paperTypeLabels = {
 } as const satisfies Record<(typeof domainValues.paperType)[number], string>
 
 export const paperAssessmentPresetLabels = {
-  overall: 'Overall',
-  highFrequency: 'High frequency',
-  errorProne: 'Error prone',
+  overall: '综合考查',
+  highFrequency: '高频考点',
+  errorProne: '易错专练',
 } as const satisfies Record<(typeof domainValues.paperAssessmentPreset)[number], string>
 
 export const NATIONAL_PROVINCE_CODE = '000000' as const
