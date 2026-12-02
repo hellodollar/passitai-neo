@@ -35,9 +35,9 @@ const paperDetail = {
   name: '测试题集',
   type: 'realSource',
   paperMode: 'exam',
-  contentPeriod: '2026-04',
   sourceType: 'system',
   questionCount: 3,
+  createdAt: '2026-04-01T00:00:00Z',
   sections: [
     {
       name: '综合',

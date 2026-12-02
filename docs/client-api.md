@@ -220,7 +220,7 @@ interface ChangeEmailBody {
 只返回启用且未删除的题集，以及启用、开考、同省且未删除的所属科目。
 归属只能为平台（`ownerId=NULL`）或当前用户；其他用户资源视为不存在。
 
-题集详情基础字段：`id / subjectCode / provinceCode / name / type / paperMode / contentPeriod / sourceType / questionCount`。
+题集详情基础字段：`id / subjectCode / provinceCode / name / type / paperMode / sourceType / questionCount / createdAt`。
 `type` 必填，值为 `pointCoverage / highFrequency / errorTarget / realSource`，其中 `realSource` 表示真题。
 `paperMode` 为 `bank / exam`（题库模式 / 套卷模式），与题集来源 `system / ai` 分开。
 （注：实践考核科目 `examType = 'practical'` 仅作展示，`GET /api/practice/resources` 固定返回空数组 `[]`。）
@@ -604,7 +604,6 @@ interface GeneratedAiEnhancePaper {
   paperMode: 'bank' | 'exam'
   enhanceType: AiEnhanceType
   questionCount: number
-  contentPeriod: string
   sourceType: 'ai'
   targetPointKeys: string[]
   targetQuestionTypes: QuestionType[]

@@ -13,9 +13,9 @@ export type Paper = {
   name: string
   type: PaperType
   paperMode: PaperMode
-  contentPeriod: string
   sourceType: DomainValue<'paperSourceType'>
   questionCount: number
+  createdAt: string
 }
 
 export type PaperQuestion = {

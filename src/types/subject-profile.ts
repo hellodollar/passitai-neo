@@ -212,7 +212,6 @@ export type GeneratedAiEnhancePaper = {
   paperMode: PaperMode
   enhanceType: AiEnhanceType
   questionCount: number
-  contentPeriod: string
   sourceType: 'ai'
   targetPointKeys: string[]
   targetQuestionTypes: QuestionType[]

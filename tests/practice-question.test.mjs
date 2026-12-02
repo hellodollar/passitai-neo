@@ -92,9 +92,9 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
       name: '测试卷',
       type: 'pointCoverage',
       paperMode: 'exam',
-      contentPeriod: '2026-04',
       sourceType: 'system',
       questionCount: 3,
+      createdAt: '2026-04-01T00:00:00Z',
       sections: [
         {
           name: '综合',
@@ -169,9 +169,9 @@ test('选答题自评预计得分按最高 answerCount 题汇总封顶，人工�
     name: '选答模拟卷',
     type: 'pointCoverage',
     paperMode: 'exam',
-    contentPeriod: '2027-01',
     sourceType: 'system',
     questionCount: 3,
+    createdAt: '2027-01-01T00:00:00Z',
     sections: [
       {
         name: '论述题',

@@ -39,9 +39,9 @@ const paper = (id) => ({
   name: '隔离测试题集',
   type: 'pointCoverage',
   paperMode: 'exam',
-  contentPeriod: '2026-04',
   sourceType: 'system',
   questionCount: 2,
+  createdAt: '2026-04-01T00:00:00Z',
   sections: [
     {
       name: '单选',
