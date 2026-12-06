@@ -190,25 +190,22 @@ interface ChangeEmailBody {
 | Method | Path | 说明 |
 | --- | --- | --- |
 | GET | `/api/majors` | 分页获取可用全国专业 |
-| GET | `/api/majors/:code` | 按全国专业代码读取详情 |
+| GET | `/api/majors/:code` | 按全国专业代码读取详情（可选传 `provinceCode` 附带省摘要） |
 
-列表支持 `page / limit / keyword / educationLevel / provinceCode`；不传省份读取全国目录，传省份则仅保留该省可用科目关联的专业。
-专业全国唯一，不保存省份。客户端只返回启用、开考且未删除记录。
-列表及详情字段：`id / code / name / educationLevel / requiredCredits`；不返回管理扩展 `extraFields`。
-列表返回 `{ total, items }`，默认 20 条、最多 100 条，按 `code` 排序。
+列表支持 `page / limit / keyword / level / provinceCode`；不传省份读取全国启用且未删除专业，传省份则过滤该省 `major_summaries` 中 `examStatus = 'open'` 的专业并附带对应 `summary`。
+列表及详情字段：`id / code / name / level`（传 `provinceCode` 时额外附带 `summary`）；按 `code` 排序。
+列表返回 `{ total, items }`，默认 20 条、最多 100 条。
 
 ### 科目
 
 | Method | Path | 说明 |
 | --- | --- | --- |
-| GET | `/api/subjects?provinceCode=440000&majorCode=120206` | 分页获取某省及全国通用（`CN-`）的可用科目 |
-| GET | `/api/subjects/:code?provinceCode=440000` | 按完整业务码读取科目详情（`provinceCode` 选填，用于全国通用科查询省级考期） |
+| GET | `/api/subjects?provinceCode=440000&majorCode=120206` | 分页获取某省开考专业关联的可用全国科目 |
+| GET | `/api/subjects/:code?provinceCode=440000&majorCode=120206` | 按全国课程码读取科目详情 |
 
-列表 `provinceCode` 必填（具体省份代码），`majorCode` 选填，另支持 `page / limit / keyword`；服务端返回该省专属科目（如 `GD-*`），以及在该省已确认的专业骨架中挂载、同时归属该专业的全国通用科目（`CN-*`，`provinceCode = '000000'`）。
-只返回启用、开考且未删除记录；传专业时还要求该专业可用。
-科目字段为 `id / code / originCode / provinceCode / majorCodes / name / credit / examType`。
-详情另返回 `nextExam: { period, examDate } | null`：省级科目按科目自身省份查询最近未来考期；全国通用科目（`provinceCode = '000000'`）按查询参数 `provinceCode`（未传时自动回退当前用户 `examPlan.provinceCode`）查询该省最近未来考期。
-科目 `code` 按 `<地区两位大写字母前缀>-<originCode>` 生成（全国通用 `000000` → `CN-15043`，省级如广东 `440000` → `GD-13811`）；全国通用科目由后台动态配置维护，跨省共用题库、画像与练习记录。
+列表 `provinceCode` 必填，`majorCode` 选填，另支持 `page / limit / keyword`；服务端经该省 `major_summaries`（`examStatus = 'open'`）的 `requiredSubjectCodes` 与 `electiveSubjectCodes` 过滤并返回启用且未删除的全国科目。
+科目字段为 `id / code / name / credit / examType`（当 `majorCode` 传入或详情查询归属特定专业时附带 `courseCategory: 'required' | 'elective'`）。
+详情另返回 `nextExam: { period, examDate, session? } | null`：从 `major_summaries.examSchedule.items`（按查询 `provinceCode` 或回退当前用户 `examPlan.provinceCode`）读取最近未来考期。
 
 ### 题集与题目
 
@@ -217,10 +214,10 @@ interface ChangeEmailBody {
 | GET | `/api/practice/papers/:paperId` | 获取题集和按分组排序的题目 |
 | GET | `/api/practice/questions/:questionId/similar?limit=5` | 同科目简单重复题与相似题推荐（先匹配同 `titleFingerprint` / `optionsFingerprint` 标为 `duplicate`，再匹配 `knowledgePoints` 重叠标为 `similar`，排除本题，`limit` 1–20） |
 
-只返回启用且未删除的题集，以及启用、开考、同省且未删除的所属科目。
+只返回启用且未删除的题集，以及启用且未删除的所属科目。
 归属只能为平台（`ownerId=NULL`）或当前用户；其他用户资源视为不存在。
 
-题集详情基础字段：`id / subjectCode / provinceCode / name / type / paperMode / sourceType / questionCount / createdAt`。
+题集详情基础字段：`id / subjectCode / name / type / paperMode / sourceType / questionCount / createdAt`。
 `type` 必填，值为 `pointCoverage / highFrequency / errorTarget / realSource`，其中 `realSource` 表示真题。
 `paperMode` 为 `bank / exam`（题库模式 / 套卷模式），与题集来源 `system / ai` 分开。
 （注：实践考核科目 `examType = 'practical'` 仅作展示，`GET /api/practice/resources` 固定返回空数组 `[]`。）
@@ -271,7 +268,7 @@ Neo 和 Desktop 的报考省份按此顺序展示：北京（`110000`）、上�
 
 候选专业由 `GET /api/options/majors` 按省份和学历下发，要求该省至少有一门可用关联科目。
 某省暂无匹配题库数据时返回空列表。客户端省份选项由 API 常量生成。
-读取、新建或替换考试计划均按报考省份校验所选科目。全国通用科目须在该省已确认的专业骨架中挂载至所选专业。新建或替换时还校验专业在该省的可选范围。
+读取、新建或替换考试计划均按报考省份及 `major_summaries` 校验所选专业与科目。
 
 #### 保存
 
@@ -279,22 +276,22 @@ Neo 和 Desktop 的报考省份按此顺序展示：北京（`110000`）、上�
 {
   "provinceCode": "440000",
   "majorCode": "120206",
-  "subjectCodes": ["GD-15043"]
+  "subjectCodes": ["15043"]
 }
 ```
 
 只保存以上三个字段到 `users.examPlan`。`majorCode` 必填；`subjectCodes` 必填、最多 100 项，按首次出现顺序去重，允许空数组。
-省份和专业必须在当前报考范围内，专业须启用、开考、未删除且在该省有可用科目。
-所选科目须同省、启用、开考且在 `majorCodes` 中关联所选专业。校验失败返回 400 且不写入。
-不接受旧 `majorId / subjectIds / educationLevel` 字段；学历由专业读取。
-返回 `{ provinceCode, majorCode, subjectCodes, major, subjects, nextExam }`，专业与科目字段见第 3 节。
-所选科目均附 `nextExam: { subjectCode, period, examDate } | null`；计划级 `nextExam` 取最近一场。
-考期从 `subject_exams_schedules` 按科目及省份读取，以北京时间的今天为下限；同日按期次、科目代码稳定排序，不随计划落库。
+省份和专业必须在当前报考范围内，专业须启用且未删除，且在所选省份存在 `examStatus = 'open'` 的 `major_summaries`。
+所选科目须为该省 `major_summaries` 中必考或选考科目，且全国 `subjects` 启用、为笔试（`written`）且未删除。校验失败返回 400 且不写入。
+不接受旧 `majorId / subjectIds / educationLevel` 字段；学历 `level` 由专业读取。
+返回 `{ provinceCode, majorCode, subjectCodes, major, summary, subjects, nextExam }`，专业、摘要与科目字段见第 3 节。
+所选科目均附 `nextExam: { period, examDate, session? } | null`；计划级 `nextExam` 取最近一场。
+考期从该省 `major_summaries.examSchedule` 按科目读取，以北京时间的今天为下限；按日期及期次稳定取最近一场，不随计划落库。
 
 ### 练习资源
 
-`GET /api/practice/resources?subjectCode=GD-13811-test` 返回指定科目的启用模板及其题集，按 `sort` 升序、同序按 `id` 排列。
-科目必须启用、开考且未删除（实践考核或未开考科目返回 `[]`）；对已启用且开考的笔试科目，服务端默认始终返回固定四类训练槽位（`baseline` → `pastExams` → `mockExams` → `aiEnhance`），尚未落库或未配置题集的槽位以空占位 `list: []` 返回，仅后台显式将某槽位设为 `disabled` 时才省略。每条模板返回 `id`、`name`、`type`、`list`。
+`GET /api/practice/resources?subjectCode=13811-test` 返回指定科目的启用模板及其题集，按 `sort` 升序、同序按 `id` 排列。
+科目必须启用且未删除（实践考核科目返回 `[]`）；对已启用的笔试科目，服务端默认始终返回固定四类训练槽位（`baseline` → `pastExams` → `mockExams` → `aiEnhance`），尚未落库或未配置题集的槽位以空占位 `list: []` 返回，仅后台显式将某槽位设为 `disabled` 时才省略。每条模板返回 `id`、`name`、`type`、`list`。
 `type` 取 `baseline`、`mockExams`、`pastExams` 或 `aiEnhance`，供业务判断。Neo 使用 `name` 展示模板名称。
 模板下的题集沿用题集自身的分类。
 `list` 按管理端配置顺序返回仍可用的同科目公开题集，使用题集详情的基础字段（含 `questionCount`）；其中 `pastExams` 槽位不设 10 份数量上限，完整返回已挂载的 2020 年及以后全部可用真题（通常按考期倒序）。未编排或无可用题集时为 `[]`。
@@ -598,7 +595,6 @@ interface GenerateAiEnhancePaperBody {
 interface GeneratedAiEnhancePaper {
   id: string // pap + 12 位 hex
   subjectCode: string
-  provinceCode: string
   name: string
   type: PaperType
   paperMode: 'bank' | 'exam'
@@ -719,8 +715,8 @@ interface GeneratedAiEnhancePaper {
 
 ## 7. 字典选项模块
 
-- `GET /api/options/majors`：考试计划的可选专业，`provinceCode` 必填，支持 `educationLevel`、
-  `page`、`limit`、`keyword`。返回当前开通且在该省有可用科目的专业，按 `code` 排序。
+- `GET /api/options/majors`：考试计划的可选专业，`provinceCode` 必填，支持 `level`、
+  `page`、`limit`、`keyword`。返回当前开通且在该省 `major_summaries` 处于 `open` 状态及启用专业，按 `code` 排序。
 - `GET /api/options/subjects`：`provinceCode` 必填，`majorCode` 选填。省份和已传的专业须在开通范围内，
   其余查询及可见性规则同 `/api/subjects`。
 
