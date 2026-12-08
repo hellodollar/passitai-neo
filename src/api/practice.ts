@@ -22,7 +22,8 @@ export async function fetchPaper(
   paperId: string,
   options: { bypassCache?: boolean } = {},
 ): Promise<PaperDetail> {
-  const syncStore = !options.bypassCache && getActivePinia() ? useSyncManifestStore() : null
+  const pinia = !options.bypassCache ? getActivePinia() : undefined
+  const syncStore = pinia ? useSyncManifestStore(pinia) : null
   const cached = syncStore?.getCachedPaper(paperId)
   if (cached) return cached
   const paper = await request<PaperDetail>(`/practice/papers/${encodeURIComponent(paperId)}`)

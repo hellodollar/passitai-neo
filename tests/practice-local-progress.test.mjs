@@ -44,7 +44,7 @@ class MemoryStorage {
 const context = {
   userId: 'usrone',
   paperId: 'papone',
-  subjectId: 'subone',
+  subjectCode: '15043',
   source: 'practice',
 }
 const answer = { questionId: 'que_one', fingerprint: 'fp1', text: '甲', values: ['A'] }

@@ -16,9 +16,9 @@ const previousFetch = globalThis.fetch
 const examPlanFixture = {
   provinceCode: '440000',
   majorCode: '120206',
-  major: { id: 'maj-1', code: '120206', name: '人力资源管理', educationLevel: '本科' },
-  subjectCodes: ['GD-15043'],
-  subjects: [{ id: 'sub-id-1', code: 'GD-15043', name: '科目一', nextExam: null }],
+  major: { id: 'maj-1', code: '120206', name: '人力资源管理', level: '本科' },
+  subjectCodes: ['15043'],
+  subjects: [{ id: 'sub-id-1', code: '15043', name: '科目一', nextExam: null }],
   nextExam: null,
 }
 
@@ -59,7 +59,7 @@ test('exam plan supplies selected codes directly without options requests', asyn
   const store = useExamPlanStore()
   const plan = await store.load()
   assert.equal(plan.majorCode, '120206')
-  assert.deepEqual(plan.subjectCodes, ['GD-15043'])
+  assert.deepEqual(plan.subjectCodes, ['15043'])
   assert.deepEqual(calls, ['/api/practice/exam-plan'])
 })
 
@@ -94,7 +94,7 @@ test('save 返回的新计划作废在途读取，迟到响应不能覆盖保存
   }
   const store = useExamPlanStore()
   const pending = store.load()
-  await store.save({ provinceCode: '440000', majorCode: '120206', subjectCodes: ['GD-15043'] })
+  await store.save({ provinceCode: '440000', majorCode: '120206', subjectCodes: ['15043'] })
   release()
   assert.equal(await pending, null)
   assert.equal(store.plan.major.name, '新专业')
@@ -135,11 +135,11 @@ test('save 只提交报考省份、专业代码和所选科目代码', async () 
     return jsonResponse({ ...examPlanFixture, provinceCode: '110000' })
   }
   const store = useExamPlanStore()
-  await store.save({ provinceCode: '110000', majorCode: '120206', subjectCodes: ['GD-15043'] })
+  await store.save({ provinceCode: '110000', majorCode: '120206', subjectCodes: ['15043'] })
   assert.deepEqual(body, {
     provinceCode: '110000',
     majorCode: '120206',
-    subjectCodes: ['GD-15043'],
+    subjectCodes: ['15043'],
   })
   assert.equal(store.plan.provinceCode, '110000')
 })
@@ -159,10 +159,10 @@ test('ExamPlanPopup 展示非笔试科目但禁用选择，仅允许勾选并保
     '@/api/options': {
       fetchMajorOptions: async () => [{ id: 'maj-1', code: '120206', name: '人力资源管理' }],
       fetchSubjectOptions: async () => [
-        { id: 'sub-1', code: 'GD-15043', name: '中国近现代史纲要', examType: 'written' },
+        { id: 'sub-1', code: '15043', name: '中国近现代史纲要', examType: 'written' },
         {
           id: 'sub-2',
-          code: 'GD-00052',
+          code: '00052',
           name: '管理系统中计算机应用（实践）',
           examType: 'practical',
         },
@@ -171,8 +171,6 @@ test('ExamPlanPopup 展示非笔试科目但禁用选择，仅允许勾选并保
     '@/components/common/BasePopup.vue': {},
     '@/components/common/OptionSheet.vue': {},
     '@/generated/domain-values': {
-      NATIONAL_PROVINCE_CODE: '000000',
-      NATIONAL_PROVINCE_NAME: '全国通用',
       domainValues,
       openedProvinceOptions,
     },
@@ -184,7 +182,7 @@ test('ExamPlanPopup 展示非笔试科目但禁用选择，仅允许勾选并保
         error: null,
         plan: {
           ...examPlanFixture,
-          subjectCodes: ['GD-15043', 'GD-00052'],
+          subjectCodes: ['15043', '00052'],
         },
         load: async () => examPlanFixture,
         save: async (payload) => {
@@ -223,17 +221,17 @@ test('ExamPlanPopup 展示非笔试科目但禁用选择，仅允许勾选并保
   assert.equal(state.subjectOptions.length, 2)
   assert.equal(state.isWrittenSubject(state.subjectOptions[0]), true)
   assert.equal(state.isWrittenSubject(state.subjectOptions[1]), false)
-  assert.deepEqual([...state.draftSubjectCodes], ['GD-15043'])
+  assert.deepEqual([...state.draftSubjectCodes], ['15043'])
 
   state.toggleSubject(state.subjectOptions[1])
-  assert.deepEqual([...state.draftSubjectCodes], ['GD-15043'])
+  assert.deepEqual([...state.draftSubjectCodes], ['15043'])
 
   await state.saveExamPlan()
   assert.deepEqual(savedPayloads, [
     {
       provinceCode: '440000',
       majorCode: '120206',
-      subjectCodes: ['GD-15043'],
+      subjectCodes: ['15043'],
     },
   ])
   app.unmount()

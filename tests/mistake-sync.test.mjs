@@ -79,15 +79,10 @@ function installFetch({ mistakeStatus = 200, deferMistake = false } = {}) {
 function question(overrides = {}) {
   return {
     id: 'qstone',
-    subjectId: 'subone',
+    subjectCode: '15043',
     title: '题目',
     questionType: 'single',
-    A: '甲',
-    B: '乙',
-    C: null,
-    D: null,
-    E: null,
-    F: null,
+    options: { A: '甲', B: '乙' },
     correctAnswer: 'A',
     explanation: null,
     ...overrides,
@@ -101,7 +96,7 @@ function answer(questionId, values, text = '') {
 function setup({
   session = SESSION,
   settings = DEFAULT_SETTINGS,
-  context = () => ({ questionId: 'qstone', subjectId: 'subone', paperId: 'papone' }),
+  context = () => ({ questionId: 'qstone', subjectCode: '15043', paperId: 'papone' }),
   scopeKey = () => 'practice:papone',
   ...fetchOptions
 } = {}) {
@@ -144,7 +139,7 @@ test('答错按题目上下文收录错题', async () => {
     {
       method: 'POST',
       href: '/api/mistakes',
-      body: { questionId: 'qstone', subjectId: 'subone', paperId: 'papone' },
+      body: { questionId: 'qstone', subjectCode: '15043', paperId: 'papone' },
     },
   ])
 })
@@ -156,7 +151,7 @@ test('答对开启自动移除时按上下文移除错题', async () => {
     {
       method: 'DELETE',
       href: '/api/mistakes',
-      body: { questionId: 'qstone', subjectId: 'subone', paperId: 'papone' },
+      body: { questionId: 'qstone', subjectCode: '15043', paperId: 'papone' },
     },
   ])
 })
@@ -176,17 +171,17 @@ test('非选择题与缺少上下文的题目不触发同步', async () => {
 
 test('上下文按题隔离，各自携带真实题集与科目', async () => {
   const contexts = {
-    qsta: { questionId: 'qsta', subjectId: 'suba', paperId: 'papa' },
-    qstb: { questionId: 'qstb', subjectId: 'subb', paperId: 'papb' },
+    qsta: { questionId: 'qsta', subjectCode: '15043', paperId: 'papa' },
+    qstb: { questionId: 'qstb', subjectCode: '13811', paperId: 'papb' },
   }
   const { sync } = setup({ context: (id) => contexts[id] ?? null })
-  await sync.syncOnAnswered(question({ id: 'qsta', subjectId: 'suba' }), answer('qsta', ['B']))
-  await sync.syncOnAnswered(question({ id: 'qstb', subjectId: 'subb' }), answer('qstb', ['B']))
+  await sync.syncOnAnswered(question({ id: 'qsta', subjectCode: '15043' }), answer('qsta', ['B']))
+  await sync.syncOnAnswered(question({ id: 'qstb', subjectCode: '13811' }), answer('qstb', ['B']))
   assert.deepEqual(
     requests.map((request) => request.body),
     [
-      { questionId: 'qsta', subjectId: 'suba', paperId: 'papa' },
-      { questionId: 'qstb', subjectId: 'subb', paperId: 'papb' },
+      { questionId: 'qsta', subjectCode: '15043', paperId: 'papa' },
+      { questionId: 'qstb', subjectCode: '13811', paperId: 'papb' },
     ],
   )
 })

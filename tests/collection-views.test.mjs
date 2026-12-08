@@ -98,7 +98,9 @@ const flush = async () => {
   await vue.nextTick()
 }
 const result = (name) => ({
-  items: [{ subjectId: name, subjectName: name, questionCount: 2, lastCollectedAt: '2026-11-18' }],
+  items: [
+    { subjectCode: name, subjectName: name, questionCount: 2, lastCollectedAt: '2026-11-18' },
+  ],
 })
 
 beforeEach(() => {
@@ -164,7 +166,7 @@ for (const source of ['favorites', 'mistakes']) {
     await flush()
     assert.equal(state.groupMode, 'subject')
     assert.equal(state.displayedGroupMode, 'subject')
-    assert.equal(state.items[0].subjectId, 'subject-one')
+    assert.equal(state.items[0].subjectCode, 'subject-one')
     assert.equal(state.loadError, true)
   })
 }

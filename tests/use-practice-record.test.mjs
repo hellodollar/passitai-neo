@@ -51,11 +51,11 @@ const context = {
   userId: 'usrone',
   paperId: 'papone',
   source: 'practice',
-  subjectId: 'subone',
+  subjectCode: '15043',
 }
 const questions = [
-  { id: 'que_one', questionType: 'single', title: '' },
-  { id: 'que_two', questionType: 'single', title: '' },
+  { id: 'que_one', questionType: 'single', title: '', options: {} },
+  { id: 'que_two', questionType: 'single', title: '', options: {} },
 ]
 const fingerprints = { que_one: 'fp1', que_two: 'fp2' }
 const answer = {

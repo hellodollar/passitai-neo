@@ -9,16 +9,11 @@ const { preparePracticePaper } = await loadSource('utils/practice/paper.ts')
 const question = {
   id: 'qstone',
   title: '题目',
-  questionType: 'single',
-  A: '一',
-  B: '二',
-  C: null,
-  D: null,
-  E: null,
-  F: null,
+  type: 'single',
+  options: { A: '一', B: '二' },
   correctAnswer: 'A',
   explanation: null,
-  subjectId: 'subone',
+  subjectCode: '15043',
   paperId: 'paporigin',
   favId: 'favold',
   mistakeId: 'wrqone',
@@ -33,7 +28,7 @@ function fixture({ collectionMode = true, items = [question], ids = [] } = {}) {
     collectionMode: () => collectionMode,
     context: (questionId) => {
       const item = items.find((item) => item.id === questionId)
-      return item ? { questionId, subjectId: item.subjectId, paperId: item.paperId } : null
+      return item ? { questionId, subjectCode: item.subjectCode, paperId: item.paperId } : null
     },
     scopeKey: () => scope,
     add: async (context) => {
@@ -71,7 +66,7 @@ test('收藏聚合取消、重加、再次取消使用新 favId，保留原题�
   await controller.toggleFavorite()
   assert.deepEqual(calls, [
     ['removeById', 'favold'],
-    ['add', { questionId: 'qstone', subjectId: 'subone', paperId: 'paporigin' }],
+    ['add', { questionId: 'qstone', subjectCode: '15043', paperId: 'paporigin' }],
     ['removeById', 'favnew'],
   ])
   assert.equal(controller.currentQuestionFavorited.value, false)
@@ -90,7 +85,7 @@ test('普通刷题取消仍使用三元组，不改成 ID 删除', async () => {
   assert.equal(calls[2][0], 'remove')
   assert.deepEqual(calls[2][1], {
     questionId: 'qstone',
-    subjectId: 'subone',
+    subjectCode: '15043',
     paperId: 'paporigin',
   })
 })
@@ -185,11 +180,11 @@ test('按科目无顶层 ID 的多题集聚合可以整理，逐题保留各自�
   const second = { ...question, id: 'qsttwo', paperId: 'papanother', favId: 'favtwo' }
   const paper = preparePracticePaper({
     name: '科目',
-    subjectId: 'subone',
+    subjectCode: '15043',
     questionCount: 2,
     sections: [{ name: '单选题', questionType: 'single', items: [question, second] }],
   })
-  assert.equal(paper.groups[0].key, 'subone-0')
+  assert.equal(paper.groups[0].key, '15043-0')
   assert.equal(paper.itemsById.get('qstone').paperId, 'paporigin')
   assert.equal(paper.itemsById.get('qsttwo').paperId, 'papanother')
   assert.equal(paper.itemsById.get('qsttwo').favId, 'favtwo')

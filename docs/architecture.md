@@ -30,7 +30,7 @@
 ## 3. 作答闭环、交卷与练习报告
 
 - **普通题集**：`canSubmit: true`，单选/判断即选即判，多选手动确认；交卷 `POST /api/practice/papers/:paperId/submissions` 携带幂等 `submissionId`（`rec` + 12 位 hex）、`userAnswers` 与 `durationSeconds`，含选答分组（`answerCount < items.length`）时明示规则并按最高 `answerCount` 题封顶。
-- **收藏/错题集合练习**：`canSubmit: false`（纯刷题），每题保留真实 `subjectId / paperId / favId / mistakeId`，不混用聚合 ID。
+- **收藏/错题集合练习**：`canSubmit: false`（纯刷题），每题保留真实 `subjectCode / paperId / favId / mistakeId`，不混用聚合 ID。
 - **练习报告（`PracticeResultView`）**：支持「全部 / 需复习 / 主观判分」筛选；主观题默认展示 `aiAnswer || correctAnswer` 并支持切换 `aiMemoAnswer` 背诵简答；展示服务端 `subjectiveGrading` 自动判分依据，并通过「微调评分」对已作答主观题提交三档自评（100% / 50% / 0%），失败保留草稿、成功即时更新得分并刷新画像。
 
 ## 4. 浏览器存储隔离与请求竞态
@@ -43,7 +43,8 @@
 | 浏览记忆 | `sessionStorage`: `passitai:browse:<userId>:<page>`                    | 按账号与页面隔离（带内存兜底），不存列表与答案                        |
 | 本地作答 | `localStorage`: `passitai:practice-record:<userId>:<source>:<paperId>` | 按账号、来源（集合为 `collection:<groupBy>:<groupId>`）与清理代际隔离 |
 
-- 退出或清理会话清空当前账号本地作答、浏览记忆并由 `useAuthStore` 单点重置所有业务 Store（不动服务端收藏/错题/报告）。
+- 退出或清理会话清空当前账号本地作答、浏览记忆并由 `useAuthStore` 单点重置所有业务 Store（含 `useSyncManifestStore` 同步清单与公开题集会话缓存，不动服务端收藏/错题/报告）。
+- 首页在考试计划就绪后经 `useSyncManifestStore` 调用 `GET /api/sync/manifest`（携带 `If-None-Match` 支持 `304`），按 `catalogVersion` / `profileVersion` / `manifestVersion` / `contentVersion` 精准刷新目录、画像、资源与题集缓存。
 - 首页/收藏/错题由 `useBrowseScroll` 在内容渲染后恢复滚动；`HomePracticeResources` 用 `AbortController` 取消旧请求，其余列表与弹窗结合序号/Token/卸载守卫忽略迟到响应。
 
 ## 5. 视觉、字号、图标与圆角标尺（以首页为基准）

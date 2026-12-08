@@ -34,8 +34,7 @@ const deferred = () => {
 }
 const paper = (id) => ({
   id,
-  subjectCode: 'GD-15043',
-  provinceCode: '440000',
+  subjectCode: '15043',
   name: '隔离测试题集',
   type: 'pointCoverage',
   paperMode: 'exam',
@@ -51,15 +50,10 @@ const paper = (id) => ({
       items: [
         {
           id: 'qstfixture',
-          subjectCode: 'GD-15043',
+          subjectCode: '15043',
           title: '测试题目',
           type: 'single',
-          A: '甲',
-          B: '乙',
-          C: null,
-          D: null,
-          E: null,
-          F: null,
+          options: { A: '甲', B: '乙' },
           correctAnswer: 'A',
           explanation: '测试解析',
         },
@@ -73,15 +67,10 @@ const paper = (id) => ({
       items: [
         {
           id: 'qstsubj',
-          subjectCode: 'GD-15043',
+          subjectCode: '15043',
           title: '简答测试',
           type: 'shortAnswer',
-          A: null,
-          B: null,
-          C: null,
-          D: null,
-          E: null,
-          F: null,
+          options: {},
           correctAnswer: '参考要点',
           explanation: '简答解析',
         },

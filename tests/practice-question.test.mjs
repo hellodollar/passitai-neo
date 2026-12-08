@@ -17,15 +17,15 @@ const { buildSubmissionResult, estimateSubjectiveSelfGrade } = await loadSource(
 
 const question = {
   id: 'qst000000000001',
-  subjectId: 'sub000000000001',
+  subjectCode: '15043',
   title: '哪些说法正确？',
   questionType: 'multiple',
-  A: '选项一',
-  B: '选项二',
-  C: '选项三',
-  D: '选项四',
-  E: null,
-  F: null,
+  options: {
+    A: '选项一',
+    B: '选项二',
+    C: '选项三',
+    D: '选项四',
+  },
   correctAnswer: 'ABC',
   explanation: null,
 }
@@ -45,50 +45,49 @@ test('多选答案 ABC 解析为三个选项，少选 AB 判为错误', () => {
   )
 })
 
-test('作答判分与交卷报告共用同一套答案解析规则（支持判断题与主观题待批阅）', () => {
+test('作答判分与交卷报告共用同一套答案解析规则（支持判断题 true/false 与主观题待批阅）', () => {
   const judgeItem = {
     ...question,
     id: 'qst000000000002',
     questionType: 'judge',
-    A: '正确',
-    B: '错误',
-    C: null,
-    D: null,
-    correctAnswer: 'TRUE',
+    options: {},
+    correctAnswer: 'true',
   }
   const essayItem = {
     ...question,
     id: 'qst000000000003',
     questionType: 'essay',
-    A: null,
-    B: null,
-    C: null,
-    D: null,
+    options: {},
     correctAnswer: '参考要点',
   }
+  assert.deepEqual(
+    getQuestionOptions(judgeItem).map(({ text, value }) => [text, value]),
+    [
+      ['正确', 'true'],
+      ['错误', 'false'],
+    ],
+  )
   assert.equal(
-    isAnswerCorrect({ questionId: judgeItem.id, text: '正确', values: ['A'] }, judgeItem),
+    isAnswerCorrect({ questionId: judgeItem.id, text: '正确', values: ['true'] }, judgeItem),
     true,
+  )
+  assert.equal(
+    isAnswerCorrect({ questionId: judgeItem.id, text: '错误', values: ['false'] }, judgeItem),
+    false,
   )
   const toPaperQuestion = (item) => ({
     id: item.id,
-    subjectCode: 'GD-15043',
+    subjectCode: '15043',
     title: item.title,
     type: item.questionType,
-    A: item.A,
-    B: item.B,
-    C: item.C,
-    D: item.D,
-    E: item.E,
-    F: item.F,
+    options: item.options,
     correctAnswer: item.correctAnswer,
     explanation: item.explanation,
   })
   const report = buildSubmissionResult(
     {
       id: 'pap1',
-      subjectCode: 'GD-15043',
-      provinceCode: '440000',
+      subjectCode: '15043',
       name: '测试卷',
       type: 'pointCoverage',
       paperMode: 'exam',
@@ -105,12 +104,12 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
     },
     {
       id: 'rec000000000001',
-      subjectCode: 'GD-15043',
+      subjectCode: '15043',
       paperId: 'pap1',
       paperName: '测试卷',
       userAnswers: {
         [question.id]: ['C', 'A', 'B'],
-        [judgeItem.id]: '正确',
+        [judgeItem.id]: 'true',
         [essayItem.id]: '主观作答',
       },
       totalQuestions: 3,
@@ -129,6 +128,8 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
     report.questions.map((item) => item.status),
     ['correct', 'correct', 'pending'],
   )
+  assert.equal(report.questions[1].userAnswer, '正确')
+  assert.equal(report.questions[1].correctAnswer, '正确')
   assert.deepEqual(
     report.questions[0].options.map(({ label, chosen, correct }) => [label, chosen, correct]),
     [
@@ -150,22 +151,16 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
 test('选答题自评预计得分按最高 answerCount 题汇总封顶，人工自评后题目状态更新为 graded', () => {
   const toEssay = (id) => ({
     id,
-    subjectCode: 'GD-15043',
+    subjectCode: '15043',
     title: `论述 ${id}`,
     type: 'essay',
-    A: null,
-    B: null,
-    C: null,
-    D: null,
-    E: null,
-    F: null,
+    options: {},
     correctAnswer: '要点',
     explanation: null,
   })
   const paper = {
     id: 'pap-sel',
-    subjectCode: 'GD-15043',
-    provinceCode: '440000',
+    subjectCode: '15043',
     name: '选答模拟卷',
     type: 'pointCoverage',
     paperMode: 'exam',
