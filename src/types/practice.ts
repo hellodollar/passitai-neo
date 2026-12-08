@@ -1,8 +1,8 @@
 import type { PracticeResourceType } from '@/generated/practice-resource-values'
 
 import type { CollectionSource } from './collection'
-import type { Paper } from './paper'
-import type { QuestionContent, QuestionType } from './question'
+import type { Paper, PaperQuestion } from './paper'
+import type { QuestionType } from './question'
 
 // ---- Practice ----
 
@@ -15,33 +15,28 @@ export type PracticeResource = {
   list: Paper[]
 }
 
-/** 收藏/错题练习数据：与练习题集 paper 同构（无 type/assessmentType/latestRecord） */
-export type CollectionPracticePaper = {
-  paper: PracticePaperLite
-}
-
+/** 练习页与收藏/错题练习共用的同构题集结构。 */
 export type PracticePaperLite = {
   /** 真实题集 ID；按科目聚合时没有题集 ID。 */
   id?: string
   name: string
-  subjectId: string
-  subjectCode?: string
+  subjectCode: string
   questionCount: number
   sections: Array<{
     name: string
     questionType?: QuestionType
     perScore?: number
     answerCount?: number
+    questionIds?: string[]
     items: PracticePaperItem[]
   }>
 }
 
-export type PracticePaperItem = QuestionContent & {
+export type PracticePaperItem = PaperQuestion & {
   /** 收藏记录 ID，与错题记录 ID 分开；未收藏时为 null。 */
   favId?: string | null
   /** 错题记录 ID，只用于移除错题，不可用于取消收藏。 */
   mistakeId?: string | null
-  subjectId?: string | null
   paperId?: string | null
   /** 错题练习接口附加字段 */
   wrongCount?: number

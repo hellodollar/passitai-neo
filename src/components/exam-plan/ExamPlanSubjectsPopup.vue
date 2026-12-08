@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp, GraduationCap } from '@lucide/vue'
 
 import BasePopup from '@/components/common/BasePopup.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { NATIONAL_PROVINCE_CODE, NATIONAL_PROVINCE_NAME } from '@/generated/domain-values'
 import type { ExamPlanSubject } from '@/types'
 
 const model = defineModel<boolean>({ default: false })
@@ -59,16 +58,10 @@ const emit = defineEmits<{
         >
           <span class="block truncate text-sm font-medium leading-snug">{{ subject.name }}</span>
           <span
-            v-if="subject.code || subject.provinceCode === NATIONAL_PROVINCE_CODE"
-            class="mt-0.5 flex items-center gap-1.5 text-xs leading-snug text-base-content/55"
+            v-if="subject.code"
+            class="mt-0.5 block truncate text-xs leading-snug tabular-nums text-base-content/55"
           >
-            <span v-if="subject.code" class="truncate tabular-nums">{{ subject.code }}</span>
-            <span
-              v-if="subject.provinceCode === NATIONAL_PROVINCE_CODE"
-              class="shrink-0 rounded-full bg-info/10 px-1.5 py-0.5 text-[11px] font-medium leading-none text-info dark:bg-info/15"
-            >
-              {{ NATIONAL_PROVINCE_NAME }}
-            </span>
+            {{ subject.code }}
           </span>
         </button>
 

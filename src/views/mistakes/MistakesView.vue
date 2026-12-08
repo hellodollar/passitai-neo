@@ -175,7 +175,7 @@ const {
           </div>
           <button
             v-for="item in items"
-            :key="displayedGroupMode === 'paper' ? item.paperId : item.subjectId"
+            :key="displayedGroupMode === 'paper' ? item.paperId : item.subjectCode"
             class="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-base-100 px-4 py-3 text-left transition-all duration-150 active:scale-[0.99] active:bg-base-200/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:bg-base-200 dark:active:bg-base-300/50"
             type="button"
             :aria-label="`${displayedGroupMode === 'paper' ? item.paperName : item.subjectName}，${item.questionCount}题，开始练习`"

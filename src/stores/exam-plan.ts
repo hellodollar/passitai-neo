@@ -15,9 +15,9 @@ export const useExamPlanStore = defineStore('exam-plan', () => {
   const guard = createSessionGuard()
   let pending: { promise: Promise<ExamPlan | null> } | null = null
 
-  function load(): Promise<ExamPlan | null> {
-    if (isLoaded.value) return Promise.resolve(plan.value)
-    if (pending) return pending.promise
+  function load(force = false): Promise<ExamPlan | null> {
+    if (!force && isLoaded.value) return Promise.resolve(plan.value)
+    if (!force && pending) return pending.promise
     const isCurrent = guard.captureRead()
     isLoading.value = true
     error.value = null

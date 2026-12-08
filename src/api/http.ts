@@ -21,6 +21,10 @@ type RequestOptions = FetchOptions<'json'> & {
   notify?: boolean
 }
 
+export type ConditionalRequestResult<T> =
+  | { notModified: true; etag: string | null }
+  | { notModified: false; data: T; etag: string | null }
+
 /** 统一请求错误：保留 HTTP 状态（网络/超时为 null）与可读文案 */
 export class ApiError extends Error {
   status: number | null
@@ -85,6 +89,24 @@ const http = ofetch.create({
   },
 })
 
+const rawHttp = ofetch.create({
+  baseURL: apiBase,
+})
+
+function unwrapEnvelope<T>(result: ApiEnvelope<T> | undefined): T {
+  // 成功正文为 { ok: true, data }；message 可省略，携带时必须是字符串。
+  if (
+    !result ||
+    typeof result !== 'object' ||
+    !('data' in result) ||
+    result.ok !== true ||
+    (result.message !== undefined && typeof result.message !== 'string')
+  ) {
+    throw new ApiError(FALLBACK_MESSAGE)
+  }
+  return result.data as T
+}
+
 export async function request<T>(url: string, options?: RequestOptions): Promise<T> {
   const { notify = false, ...fetchOptions } = options ?? {}
   const headers = new Headers(fetchOptions.headers)
@@ -100,18 +122,7 @@ export async function request<T>(url: string, options?: RequestOptions): Promise
       throw new SessionChangedError()
     }
 
-    // 成功正文为 { ok: true, data }；message 可省略，携带时必须是字符串。
-    if (
-      !result ||
-      typeof result !== 'object' ||
-      !('data' in result) ||
-      result.ok !== true ||
-      (result.message !== undefined && typeof result.message !== 'string')
-    ) {
-      throw new ApiError(FALLBACK_MESSAGE)
-    }
-
-    return result.data as T
+    return unwrapEnvelope(result)
   } catch (error) {
     if (error instanceof SessionChangedError) throw error
     if (
@@ -124,6 +135,61 @@ export async function request<T>(url: string, options?: RequestOptions): Promise
     }
     const apiError = toApiError(error)
     // 全局唯一入口：需要展示给用户的接口在这里统一弹出错误提示
+    if (notify) {
+      showErrorToast(apiError.message)
+    }
+    throw apiError
+  }
+}
+
+/** 支持 ETag / If-None-Match 条件请求：304 空响应体直接返回 notModified: true。 */
+export async function requestConditional<T>(
+  url: string,
+  options?: RequestOptions,
+): Promise<ConditionalRequestResult<T>> {
+  const { notify = false, ...fetchOptions } = options ?? {}
+  const headers = new Headers(fetchOptions.headers)
+  const token = currentSessionToken()
+  if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`)
+  const requestToken = bearerToken(headers)
+  fetchOptions.headers = headers
+
+  try {
+    const response = await rawHttp.raw<ApiEnvelope<T>>(url, {
+      ...fetchOptions,
+      ignoreResponseError: true,
+    })
+
+    if (response.status === 401 && !isAuthRoute(url)) {
+      invalidateSession(requestToken)
+    }
+
+    if (!isAuthRoute(url) && requestToken && requestToken !== currentSessionToken()) {
+      throw new SessionChangedError()
+    }
+
+    const etag = response.headers.get('etag')
+    if (response.status === 304) {
+      return { notModified: true, etag }
+    }
+
+    if (!response.ok) {
+      const message = (response._data as { message?: string } | undefined)?.message
+      throw new ApiError(message || FALLBACK_MESSAGE, response.status)
+    }
+
+    return { notModified: false, data: unwrapEnvelope(response._data), etag }
+  } catch (error) {
+    if (error instanceof SessionChangedError) throw error
+    if (
+      !isAuthRoute(url) &&
+      requestToken &&
+      currentSessionToken() &&
+      requestToken !== currentSessionToken()
+    ) {
+      throw new SessionChangedError()
+    }
+    const apiError = toApiError(error)
     if (notify) {
       showErrorToast(apiError.message)
     }

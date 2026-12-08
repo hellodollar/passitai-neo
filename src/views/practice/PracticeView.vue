@@ -19,7 +19,6 @@ import { usePracticeRecord } from '@/composables/usePracticeRecord'
 import { useQuestionFavorites } from '@/composables/useQuestionFavorites'
 import { useQuestionSwipe } from '@/composables/useQuestionSwipe'
 import { useAuthStore } from '@/stores/auth'
-import { useExamPlanStore } from '@/stores/exam-plan'
 import { usePracticeSettingsStore } from '@/stores/practice-settings'
 import type {
   CollectionContext,
@@ -273,14 +272,14 @@ const wrongCount = computed(
 function collectionContext(questionId: string): CollectionContext | null {
   const routePaperId = String(practiceId.value ?? '')
   if (!collectionMode.value) {
-    const subjectId = currentQuestions.value[0]?.subjectId ?? ''
-    if (!subjectId) return null
-    return { questionId, subjectId, paperId: routePaperId }
+    const subjectCode = currentQuestions.value[0]?.subjectCode ?? ''
+    if (!subjectCode) return null
+    return { questionId, subjectCode, paperId: routePaperId }
   }
   // 收藏/错题练习：用服务端返回的收录上下文（记错题、再次收藏）
   const item = paperItemsById.value.get(questionId)
-  if (!item?.subjectId || !item.paperId) return null
-  return { questionId, subjectId: item.subjectId, paperId: item.paperId }
+  if (!item?.subjectCode || !item.paperId) return null
+  return { questionId, subjectCode: item.subjectCode, paperId: item.paperId }
 }
 
 const { syncOnAnswered } = useMistakeSync({
@@ -393,14 +392,14 @@ function toggleOption(optionValue: string) {
   }
 }
 
-/** 选择题的作答文本取选项字母（与答后反馈展示一致）；主观题取输入内容。 */
+/** 选择题的作答文本取选项字母（判断题取中文文案，与答后反馈展示一致）；主观题取输入内容。 */
 function answerTextFor(question: QuestionListItem, values: string[]) {
   const options = getQuestionOptions(question)
   const resolved = options.length > 0 ? options : getPreviewOptions(question.questionType)
   if (resolved.length === 0) return textAnswer.value.trim()
   return resolved
     .filter((option) => values.includes(option.value))
-    .map((option) => option.label)
+    .map((option) => (question.questionType === 'judge' ? option.text : option.label))
     .join('、')
 }
 
@@ -626,11 +625,7 @@ async function loadPaperData() {
   try {
     const target: PracticeTarget =
       source === 'practice'
-        ? {
-            source,
-            paperId: paperIdParam,
-            provinceCode: useExamPlanStore().plan?.provinceCode,
-          }
+        ? { source, paperId: paperIdParam }
         : { source, groupBy: props.groupBy!, groupId: props.groupId! }
     const settings = practiceSettingsStore.load(userId)
     const loaded = await fetchPracticeContent(target)
@@ -654,7 +649,7 @@ async function loadPaperData() {
       userId,
       paperId: paperIdParam,
       source,
-      subjectId: paper.subjectId,
+      subjectCode: paper.subjectCode,
     }
     const hasSavedRecord = loadSavedRecord(context, fingerprints)
     if (sequence !== loadSequence) return

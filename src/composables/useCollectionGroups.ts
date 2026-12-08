@@ -144,7 +144,7 @@ export function useCollectionGroups(options: {
   /** 按当前分组进入集合练习，返回时保留筛选条件。 */
   function openPractice(item: CollectionAggregateItem) {
     if (!auth.isAuthenticated || loading.value) return
-    const originId = displayedGroupMode.value === 'paper' ? item.paperId : item.subjectId
+    const originId = displayedGroupMode.value === 'paper' ? item.paperId : item.subjectCode
     if (!originId) return
     const returnTo = router.resolve({
       path: route.path,

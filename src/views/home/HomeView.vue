@@ -17,6 +17,7 @@ import { useBrowseScroll } from '@/composables/useBrowseScroll'
 import { useAuthStore } from '@/stores/auth'
 import { useExamPlanStore } from '@/stores/exam-plan'
 import { useNotificationsStore } from '@/stores/notifications'
+import { useSyncManifestStore } from '@/stores/sync-manifest'
 import type { ExamPlan, Paper, PracticeResource, UserSubjectProfile } from '@/types'
 import { parseHomeSelection, readBrowseState, writeBrowseState } from '@/utils/browse/state'
 
@@ -24,6 +25,7 @@ const router = useRouter()
 const route = useRoute()
 const notifications = useNotificationsStore()
 const auth = useAuthStore()
+const syncManifestStore = useSyncManifestStore()
 const browseScroll = useBrowseScroll(
   () => auth.session?.user.id ?? '',
   () => 'home',
@@ -211,10 +213,28 @@ watch(
   },
 )
 
+async function syncPlanManifest() {
+  if (!auth.isAuthenticated) return
+  const writtenCodes = examPlanSubjects.value
+    .filter((subject) => subject.examType === 'written')
+    .map((subject) => subject.code)
+  const result = await syncManifestStore.sync(writtenCodes)
+  if (!result || result.notModified) return
+  if (result.diff.catalogChanged) void examPlanStore.load(true)
+  const currentCode = activeSubject.value?.code
+  if (currentCode && result.diff.changedProfileSubjects.includes(currentCode)) {
+    profileRefreshKey.value++
+  }
+  if (currentCode && result.diff.changedResourceSubjects.includes(currentCode)) {
+    resourcesRefreshKey.value++
+  }
+}
+
 watch(
   () => examPlanSubjects.value.map((subject) => subject.code).join('|'),
   () => {
     syncSubjectOrder()
+    if (examPlanStore.isLoaded) void syncPlanManifest()
   },
   { immediate: true },
 )

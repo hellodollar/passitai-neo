@@ -12,7 +12,7 @@ export type CollectionQuery = {
 /** 收藏或记错请求携带题目、科目及发生题集。 */
 export type CollectionContext = {
   questionId: string
-  subjectId: string
+  subjectCode: string
   paperId: string
 }
 
@@ -26,7 +26,7 @@ export type CollectionAggregate = {
 }
 
 export type CollectionAggregateItem = {
-  subjectId: string
+  subjectCode: string
   subjectName: string
   questionCount: number
   lastCollectedAt: string

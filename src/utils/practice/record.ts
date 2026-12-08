@@ -141,7 +141,7 @@ function parseRecord(value: unknown, identity: PracticeRecordIdentity): Practice
     value.source !== identity.source ||
     !SOURCES.includes(identity.source) ||
     typeof value.clearToken !== 'string' ||
-    typeof value.subjectId !== 'string' ||
+    typeof value.subjectCode !== 'string' ||
     !isStartedAt(value.startedAt) ||
     !isRevision(value.answerRevision)
   ) {
@@ -169,7 +169,7 @@ function parseRecord(value: unknown, identity: PracticeRecordIdentity): Practice
   return {
     ...identity,
     clearToken: value.clearToken,
-    subjectId: value.subjectId,
+    subjectCode: value.subjectCode,
     startedAt: value.startedAt,
     currentQuestionId: typeof value.currentQuestionId === 'string' ? value.currentQuestionId : '',
     answers,
@@ -224,7 +224,7 @@ export function readPracticeRecord(context: PracticeRecordContext): PracticeReco
     if (!record) return null
     const contextualRecord = {
       ...record,
-      subjectId: context.subjectId,
+      subjectCode: context.subjectCode,
     }
     return isPracticeRecordCurrent(contextualRecord) ? contextualRecord : null
   } catch {
@@ -291,16 +291,17 @@ export function updatePracticeRecord(
 }
 
 export function questionFingerprint(question: PracticePaperItem) {
+  const options = question.options ?? {}
   const content = [
     question.id,
-    question.questionType,
+    question.type,
     question.title,
-    question.A,
-    question.B,
-    question.C,
-    question.D,
-    question.E,
-    question.F,
+    options.A ?? '',
+    options.B ?? '',
+    options.C ?? '',
+    options.D ?? '',
+    options.E ?? '',
+    options.F ?? '',
   ].join('\u001f')
   let hash = 2166136261
   for (let index = 0; index < content.length; index++) {

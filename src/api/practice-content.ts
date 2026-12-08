@@ -1,15 +1,13 @@
 import { fetchFavoritePractice } from '@/api/favorites'
-import { request } from '@/api/http'
 import { fetchMistakePractice } from '@/api/mistakes'
 import { fetchPaper } from '@/api/practice'
-import type { ProvinceCode } from '@/generated/domain-values'
 import type { CollectionGroupBy, PracticePaperLite, PracticeSource } from '@/types'
 
 export type PracticeTarget =
-  | { source: 'practice'; paperId: string; provinceCode?: ProvinceCode }
+  | { source: 'practice'; paperId: string }
   | { source: Exclude<PracticeSource, 'practice'>; groupBy: CollectionGroupBy; groupId: string }
 
-/** 三种入口统一返回作答内容；科目 ID 只供当前收藏、错题协议使用。 */
+/** 三种入口统一返回同构的作答内容，无需额外查科目或解包。 */
 export async function fetchPracticeContent(target: PracticeTarget): Promise<{
   paper: PracticePaperLite
   favoriteQuestionIds: string[]
@@ -17,35 +15,22 @@ export async function fetchPracticeContent(target: PracticeTarget): Promise<{
 }> {
   if (target.source !== 'practice') {
     const query =
-      target.groupBy === 'paper' ? { paperId: target.groupId } : { subjectId: target.groupId }
-    const result =
+      target.groupBy === 'paper' ? { paperId: target.groupId } : { subjectCode: target.groupId }
+    const paper =
       target.source === 'favorites'
         ? await fetchFavoritePractice(query)
         : await fetchMistakePractice(query)
-    return { paper: result.paper, favoriteQuestionIds: [], canSubmit: false }
+    return { paper, favoriteQuestionIds: [], canSubmit: false }
   }
 
   const paper = await fetchPaper(target.paperId)
-  const subject = await request<{ id: string }>(
-    `/subjects/${encodeURIComponent(paper.subjectCode)}`,
-    target.provinceCode ? { query: { provinceCode: target.provinceCode } } : undefined,
-  )
   return {
     paper: {
-      id: paper.id,
-      name: paper.name,
-      subjectId: subject.id,
-      subjectCode: paper.subjectCode,
-      questionCount: paper.questionCount,
+      ...paper,
       sections: paper.sections.map((section) => ({
-        name: section.name,
-        questionType: section.questionType,
-        perScore: section.perScore,
-        answerCount: section.answerCount,
+        ...section,
         items: section.items.map((question) => ({
           ...question,
-          questionType: question.type,
-          subjectId: subject.id,
           paperId: paper.id,
         })),
       })),

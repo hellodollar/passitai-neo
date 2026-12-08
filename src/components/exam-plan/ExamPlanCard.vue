@@ -26,9 +26,7 @@ const provinceName = computed(
 )
 
 const majorMetaText = computed(() =>
-  [provinceName.value, props.plan.major.educationLevel, props.plan.majorCode]
-    .filter(Boolean)
-    .join(' · '),
+  [provinceName.value, props.plan.major.level, props.plan.majorCode].filter(Boolean).join(' · '),
 )
 
 const activeNextExam = computed(() => props.activeSubject?.nextExam ?? props.plan.nextExam ?? null)

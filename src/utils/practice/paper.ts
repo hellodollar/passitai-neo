@@ -78,13 +78,13 @@ export function preparePracticePaper(paper: PracticePaperLite) {
   const itemsById = new Map<string, PracticePaperItem>()
 
   for (const [index, section] of paper.sections.entries()) {
-    const groupQuestions = section.items.map((item) => toQuestionListItem(item, paper.subjectId))
+    const groupQuestions = section.items.map((item) => toQuestionListItem(item, paper.subjectCode))
     for (const item of section.items) {
       fingerprints[item.id] = questionFingerprint(item)
       itemsById.set(item.id, item)
     }
     groups.push({
-      key: `${paper.id ?? paper.subjectId}-${index}`,
+      key: `${paper.id ?? paper.subjectCode}-${index}`,
       label:
         section.name ||
         (section.questionType ? questionTypeLabels[section.questionType] : `Section ${index + 1}`),

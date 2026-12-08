@@ -54,12 +54,12 @@ const answerCorrect = computed(() =>
 )
 const canGrade = computed(() => isChoiceMode.value && correctOptionValues.value.size > 0)
 
-/** 横幅里的正确答案文案:选择题取选项字母,其余取参考答案 */
+/** 横幅里的正确答案文案:判断题取中文文案,选择题取选项字母,其余取参考答案 */
 const correctAnswerText = computed(() => {
   if (correctOptionValues.value.size > 0) {
     return resolvedOptions.value
       .filter((option) => correctOptionValues.value.has(option.value))
-      .map((option) => option.label)
+      .map((option) => (props.question.questionType === 'judge' ? option.text : option.label))
       .join('、')
   }
   return formatQuestionText(props.question.correctAnswer)

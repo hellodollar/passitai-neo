@@ -1,4 +1,7 @@
+import { getActivePinia } from 'pinia'
+
 import { request } from '@/api/http'
+import { useSyncManifestStore } from '@/stores/sync-manifest'
 import type {
   PaginationResult,
   PaperDetail,
@@ -14,9 +17,17 @@ export function fetchPracticeResources(subjectCode: string, signal?: AbortSignal
   return request<PracticeResource[]>('/practice/resources', { query: { subjectCode }, signal })
 }
 
-/** 文档:GET /api/practice/papers/:paperId */
-export function fetchPaper(paperId: string) {
-  return request<PaperDetail>(`/practice/papers/${encodeURIComponent(paperId)}`)
+/** 文档:GET /api/practice/papers/:paperId（命中清单 contentVersion 时直接复用会话缓存） */
+export async function fetchPaper(
+  paperId: string,
+  options: { bypassCache?: boolean } = {},
+): Promise<PaperDetail> {
+  const syncStore = !options.bypassCache && getActivePinia() ? useSyncManifestStore() : null
+  const cached = syncStore?.getCachedPaper(paperId)
+  if (cached) return cached
+  const paper = await request<PaperDetail>(`/practice/papers/${encodeURIComponent(paperId)}`)
+  syncStore?.setCachedPaper(paper)
+  return paper
 }
 
 /** 文档:POST /api/practice/papers/:paperId/submissions */

@@ -1,19 +1,18 @@
-import type { DomainValue, ProvinceCode, SubjectProvinceCode } from '@/generated/domain-values'
+import type { DomainValue, ProvinceCode } from '@/generated/domain-values'
 
 export type ScheduledExam = {
-  subjectCode: string
   period: string
   examDate: string
+  session?: string
 }
 
 export type ExamPlanSubject = {
   id: string
   code: string
-  originCode: string
   name: string
-  provinceCode: SubjectProvinceCode
   credit: number
   examType: DomainValue<'examType'>
+  courseCategory?: 'required' | 'elective'
   nextExam: ScheduledExam | null
 }
 
@@ -25,8 +24,7 @@ export type ExamPlan = {
     id: string
     code: string
     name: string
-    educationLevel: DomainValue<'educationLevel'>
-    requiredCredits: number
+    level: DomainValue<'level'>
   }
   subjects: ExamPlanSubject[]
   nextExam: ScheduledExam | null

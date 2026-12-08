@@ -3,8 +3,8 @@ import type {
   CollectionAggregate,
   CollectionContext,
   CollectionQuery,
-  CollectionPracticePaper,
   FavoriteMutationResult,
+  PracticePaperLite,
 } from '@/types'
 
 /** 文档:GET /api/favorites?groupBy=&order=，聚合查询收藏 */
@@ -38,7 +38,7 @@ export function clearFavorites() {
   return request<null>('/favorites/all', { method: 'DELETE' })
 }
 
-/** 文档:GET /api/favorites/practice?subjectId= 或 ?paperId= */
-export function fetchFavoritePractice(params: { subjectId?: string; paperId?: string }) {
-  return request<CollectionPracticePaper>('/favorites/practice', { query: params })
+/** 文档:GET /api/favorites/practice?subjectCode= 或 ?paperId= */
+export function fetchFavoritePractice(params: { subjectCode?: string; paperId?: string }) {
+  return request<PracticePaperLite>('/favorites/practice', { query: params })
 }

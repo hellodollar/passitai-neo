@@ -1,6 +1,8 @@
 import type { DomainValue } from '@/generated/domain-values'
 
 export type QuestionType = DomainValue<'questionType'>
+export type QuestionOptionKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
+export type QuestionOptions = Partial<Record<QuestionOptionKey, string>>
 
 /** 题集详情与练习页共用的题目字段。 */
 export type QuestionContent = {
@@ -8,12 +10,7 @@ export type QuestionContent = {
   title: string
   questionType: QuestionType
   knowledgePoints?: string[]
-  A: string | null
-  B: string | null
-  C: string | null
-  D: string | null
-  E: string | null
-  F: string | null
+  options: QuestionOptions
   correctAnswer: string
   aiAnswer?: string | null
   aiMemoAnswer?: string | null
@@ -21,5 +18,5 @@ export type QuestionContent = {
 }
 
 export type QuestionListItem = QuestionContent & {
-  subjectId: string
+  subjectCode: string
 }

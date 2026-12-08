@@ -4,7 +4,7 @@ import type { OptionItem, PaginationResult, SubjectOptionItem } from '@/types'
 
 export function fetchMajorOptions(query: {
   provinceCode: ProvinceCode
-  educationLevel: DomainValue<'educationLevel'>
+  level: DomainValue<'level'>
 }) {
   return request<OptionItem[]>('/options/majors', { query: { ...query, limit: 100 } })
 }

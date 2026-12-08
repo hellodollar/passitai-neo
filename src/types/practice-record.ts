@@ -7,7 +7,7 @@ export type PracticeRecordIdentity = {
 }
 
 export type PracticeRecordContext = PracticeRecordIdentity & {
-  subjectId: string
+  subjectCode: string
 }
 
 /** 单题运行时作答；不含指纹，指纹在写入本地记录时按题目内容补充。 */

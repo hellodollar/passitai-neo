@@ -6,8 +6,6 @@ import { fetchMajorOptions, fetchSubjectOptions } from '@/api/options'
 import BasePopup from '@/components/common/BasePopup.vue'
 import OptionSheet from '@/components/common/OptionSheet.vue'
 import {
-  NATIONAL_PROVINCE_CODE,
-  NATIONAL_PROVINCE_NAME,
   domainValues,
   openedProvinceOptions,
   type DomainValue,
@@ -24,7 +22,7 @@ const examPlanStore = useExamPlanStore()
 const majorOptions = ref<OptionItem[]>([])
 const subjectOptions = ref<SubjectOptionItem[]>([])
 const draftProvinceCode = ref<ProvinceCode | ''>('')
-const draftEducationLevel = ref<DomainValue<'educationLevel'>>('本科')
+const draftLevel = ref<DomainValue<'level'>>('本科')
 const draftMajorCode = ref('')
 const draftSubjectCodes = ref(new Set<string>())
 const loading = ref(false)
@@ -46,8 +44,8 @@ const PROVINCE_FIELD_OPTIONS = openedProvinceOptions.map((province) => ({
   label: province.name,
 }))
 
-/** 学历层次固定两档,与 api 的 educationLevel 枚举一致 */
-const EDUCATION_LEVELS = domainValues.educationLevel
+/** 学历层次固定两档,与 api 的 level 枚举一致 */
+const EDUCATION_LEVELS = domainValues.level
 
 const majorFieldOptions = computed(() =>
   majorOptions.value.map((major) => ({
@@ -71,8 +69,8 @@ const canSave = computed(
 async function loadMajorOptions(sequence: number, token: string | undefined) {
   const version = ++majorSequence
   const provinceCode = draftProvinceCode.value
-  const educationLevel = draftEducationLevel.value
-  const optionsKey = `${provinceCode}|${educationLevel}`
+  const level = draftLevel.value
+  const optionsKey = `${provinceCode}|${level}`
   majorOptionsError.value = false
   if (!provinceCode) {
     majorOptions.value = []
@@ -88,7 +86,7 @@ async function loadMajorOptions(sequence: number, token: string | undefined) {
   majorOptions.value = []
   loadedMajorOptionsKey = ''
   try {
-    const options = await fetchMajorOptions({ provinceCode, educationLevel })
+    const options = await fetchMajorOptions({ provinceCode, level })
     if (
       sequence !== loadSequence ||
       version !== majorSequence ||
@@ -160,7 +158,7 @@ async function loadDraft() {
   subjectOptionsError.value = false
   subjectOptionsLoading.value = false
   draftProvinceCode.value = ''
-  draftEducationLevel.value = '本科'
+  draftLevel.value = '本科'
   draftMajorCode.value = ''
   draftSubjectCodes.value = new Set()
   subjectOptions.value = []
@@ -170,7 +168,7 @@ async function loadDraft() {
     const plan = examPlanStore.plan
     draftProvinceCode.value =
       openedProvinceOptions.find((province) => province.code === plan?.provinceCode)?.code ?? ''
-    draftEducationLevel.value = plan?.major.educationLevel ?? '本科'
+    draftLevel.value = plan?.major.level ?? '本科'
     await loadMajorOptions(sequence, token)
     if (!isCurrent() || majorOptionsError.value) return
     draftMajorCode.value =
@@ -196,9 +194,9 @@ async function selectProvince(code: string) {
 }
 
 /** 切换学历会更换专业候选,等价于换省:清空已选专业与科目后重拉 */
-async function selectEducationLevel(level: DomainValue<'educationLevel'>) {
-  if (loading.value || saving.value || draftEducationLevel.value === level) return
-  draftEducationLevel.value = level
+async function selectLevel(level: DomainValue<'level'>) {
+  if (loading.value || saving.value || draftLevel.value === level) return
+  draftLevel.value = level
   draftMajorCode.value = ''
   draftSubjectCodes.value = new Set()
   majorOptions.value = []
@@ -280,7 +278,7 @@ watch(
     majorOptions.value = []
     subjectOptions.value = []
     draftProvinceCode.value = ''
-    draftEducationLevel.value = '本科'
+    draftLevel.value = '本科'
     draftMajorCode.value = ''
     draftSubjectCodes.value = new Set()
   },
@@ -333,13 +331,13 @@ onBeforeUnmount(invalidateRequests)
             :key="level"
             class="h-11 rounded-xl border text-sm transition-all duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             :class="
-              draftEducationLevel === level
+              draftLevel === level
                 ? 'border-primary/40 bg-primary/10 font-semibold text-primary dark:bg-primary/15'
                 : 'border-transparent bg-base-200/65 font-medium text-base-content/70 active:bg-base-200 dark:bg-base-300/45 dark:active:bg-base-300/70'
             "
             type="button"
-            :aria-pressed="draftEducationLevel === level"
-            @click="selectEducationLevel(level)"
+            :aria-pressed="draftLevel === level"
+            @click="selectLevel(level)"
           >
             {{ level }}
           </button>
@@ -421,12 +419,6 @@ onBeforeUnmount(invalidateRequests)
                 @change="toggleSubject(subject)"
               />
               <span class="min-w-0 flex-1 break-words text-sm">{{ subject.name }}</span>
-              <span
-                v-if="subject.provinceCode === NATIONAL_PROVINCE_CODE"
-                class="shrink-0 rounded-full bg-info/10 px-2 py-0.5 text-[11px] font-medium text-info dark:bg-info/15"
-              >
-                {{ NATIONAL_PROVINCE_NAME }}
-              </span>
               <span
                 v-if="!isWrittenSubject(subject)"
                 class="shrink-0 rounded-full bg-base-200/80 px-2 py-0.5 text-[11px] font-medium text-base-content/55 dark:bg-base-300/60"

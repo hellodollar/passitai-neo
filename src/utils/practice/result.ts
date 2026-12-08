@@ -9,6 +9,7 @@ import type {
 } from '@/types'
 
 import {
+  formatChoiceAnswerDisplay,
   getCorrectOptionValues,
   getPreviewOptions,
   getQuestionOptions,
@@ -73,14 +74,22 @@ export function buildSubmissionResult(
           : availableOptions
       const chosen = options.length ? resolveOptionValues(userAnswer, question, options) : []
       const correct = options.length ? getCorrectOptionValues(question, options) : []
+      const displayUserAnswer =
+        item.type === 'judge'
+          ? formatChoiceAnswerDisplay(userAnswer, question, options) || userAnswer
+          : userAnswer
+      const displayCorrectAnswer =
+        item.type === 'judge'
+          ? formatChoiceAnswerDisplay(item.correctAnswer, question, options) || item.correctAnswer
+          : item.correctAnswer
       return {
         id: item.id,
         index,
         title: isChoice ? parseQuestionTitle(question).title : item.title,
         questionType: item.type,
         sectionIndex,
-        userAnswer,
-        correctAnswer: item.correctAnswer,
+        userAnswer: displayUserAnswer,
+        correctAnswer: displayCorrectAnswer,
         options: options.map(({ label, text, value }) => ({
           label,
           text,

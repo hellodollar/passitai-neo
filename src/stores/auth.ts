@@ -13,6 +13,7 @@ import { useExamPlanStore } from '@/stores/exam-plan'
 import { useNotificationSettingsStore } from '@/stores/notification-settings'
 import { useNotificationsStore } from '@/stores/notifications'
 import { usePracticeSettingsStore } from '@/stores/practice-settings'
+import { useSyncManifestStore } from '@/stores/sync-manifest'
 import type {
   AuthCredentials,
   AuthSession,
@@ -47,6 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
     useNotificationSettingsStore().reset()
     usePracticeSettingsStore().reset(session.value?.user?.id ?? '')
     useExamPlanStore().reset()
+    useSyncManifestStore().reset()
   }
 
   function clearExpiryTimer() {

@@ -30,9 +30,14 @@ export type {
   NotificationSummary,
 } from './notification'
 export type { Paper, PaperDetail, PaperMode, PaperQuestion, PaperType } from './paper'
-export type { QuestionContent, QuestionListItem, QuestionType } from './question'
 export type {
-  CollectionPracticePaper,
+  QuestionContent,
+  QuestionListItem,
+  QuestionOptionKey,
+  QuestionOptions,
+  QuestionType,
+} from './question'
+export type {
   PracticePaperItem,
   PracticePaperLite,
   PracticeResource,
@@ -88,3 +93,10 @@ export type {
   UserSubjectProfileQuestionTypeStat,
   UserSubjectProfileSlotProgress,
 } from './subject-profile'
+export type {
+  SyncManifest,
+  SyncManifestDiff,
+  SyncManifestPaper,
+  SyncManifestResource,
+  SyncManifestSubject,
+} from './sync'

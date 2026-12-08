@@ -1,4 +1,4 @@
-import type { DomainValue, SubjectProvinceCode } from '@/generated/domain-values'
+import type { DomainValue } from '@/generated/domain-values'
 
 export type OptionItem = {
   id: string
@@ -7,6 +7,6 @@ export type OptionItem = {
 }
 
 export type SubjectOptionItem = OptionItem & {
-  provinceCode?: SubjectProvinceCode
   examType: DomainValue<'examType'>
+  courseCategory?: 'required' | 'elective'
 }
