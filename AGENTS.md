@@ -1,150 +1,71 @@
-# passitai-neo — Vue 3 H5 开发约束
+# passitai-neo — Agent Guide
 
-适用于本仓库的开发者和编码代理。用户当前明确指令优先；本文约束实施方式，不把历史代码全部视为已确认设计。只在任务范围内逐步落实，不为满足规范扫描重写全项目。
+## 1. 定位与业务全景
 
-## 设计与实施准则（强制）
+`passitai-neo` 是 PassIt AI 的移动端 H5 刷题客户端（Vue 3 + TypeScript + Vite + Pinia + Vue Router + Tailwind CSS + daisyUI + ofetch + pnpm），对接 `passitai-api` 的 `/api`（`app` scope JWT）：
 
-- 以**契合业务、最小闭环、最高性价比**为核心判断维度，遵循目标简单、架构简单、设计简单、实现简单；同一规则只维护一份，能由既有事实推导的状态不重复保存。
-- 写需求、出方案、写代码及日常调整前，先用第一性原则确认用户目的、真实操作和必要约束，优先跑通当前最小闭环。
-- 不过度设计：只增加当前需求必需的页面、状态、字段和交互；新增抽象、配置层或兼容逻辑前，必须说明最简单方案为何不足。
-- **关键规则落地文档（强制）**：凡涉及**关键业务、关键节点、关键规则**（路由跳转与会话状态机、判分与本地作答存储键/隔离策略、业务码与展示映射规则、关键交互边界等），**严禁只写在代码注释、常量说明或提交记录里**，必须同步落地到最直接的现行文档（`docs/frontend-contract.md`、`docs/data-model.md`、`docs/client-maintenance.md` 等；同一规则只维护一份，其余引用链接）；代码改动导致既有文档滞后时必须同次修订。
+- **业务主线**：`登录/注册` → `考试计划（省份/学历/专业/笔试科目）` → `首页科目画像（PassIt 得分 + 四类练习资源）` → `刷题作答与交卷（PracticeView）` → `练习报告与主观题自评（PracticeResultView）` → `收藏 / 错题复盘 / Quick Score 评估与千人千练私有补强`。
+- **跨仓边界**：接口与字典唯一源在 `passitai-api`（经 `pnpm sync` 生成 `src/generated/` 与 `docs/contracts/client.md`）；与 `passitai-desktop` 共享 `/api` 契约，但各自独立维护交互与本地存储。
 
-## 先读什么
+## 2. 第一性原则与设计准则
 
-- [client-api.md](docs/client-api.md)：后端接口契约，字段、权限、错误与枚举的依据；不为迁就前端直接改写镜像。
-- `docs/todo/`（存在时优先）：`docs/todo/` 与 `docs/issues/` 统一按 `P0 / P1 / P2 / P3` 分级并采用 `p<0-3>-<kebab-case>.md` 命名，完整定义与排期规则见[frontend-contract.md · 任务优先级约定](docs/frontend-contract.md#任务优先级约定)；后端接口或生成常量变更下沉的对齐事项固定为 **P0（最高）**，优先处理并在验收完成后删除。
-- [frontend-contract.md](docs/frontend-contract.md)：已确认的路由、页面职责、跳转、Store 和浏览器状态。
-- [data-model.md](docs/data-model.md)：实体、数据 ID、业务码与约束；完整结构以后端 migrations 为准。
-- [client-maintenance.md](docs/client-maintenance.md)：H5 构建、环境、部署、缓存及兼容性排查。
+1. **最小闭环优先**：动笔前先确认考生真实操作、受影响页面与必要约束，用最小改动跑通闭环。
+2. **不过度设计**：只增加当前需求必需的页面、状态与交互；不为未来假设建通用引擎、配置平台或转发包装层。
+3. **单一事实源**：枚举、标签与协议消费 `src/generated/` 与 `docs/contracts/client.md`；能由既有状态通过 `computed` 推导的值不冗余存储。
+4. **用户语言边界**：界面只展示考生能理解的文案，不暴露存储键、接口字段或内部实现；缺失答案/分数/画像时明确未提供，不编造占位数据。
+5. **重做即清理**：确认重做时移除废弃路径与兼容别名；微调时不顺手换布局、主题或业务结构。
 
-只阅读本次相关部分，先核对当前代码和配置。发现契约与实现不一致，明确差异，不靠编造字段、兼容分支或假数据掩盖。
+## 3. 按任务查阅文档（渐进阅读路由）
 
-## 工作方式与改动范围
+> 本文件只保留常驻硬规则，路由细节、视觉标尺与存储隔离以 `docs/` 唯一源为准；动工前先查对应文档。
 
-- 先理解用户实际操作、预期结果及受影响页面，再做能够完成目标的最小改动。已授权的工作直接推进，不逐步重复确认；真正缺少业务决策时，先完成不依赖该决策的部分。
-- 用户说“微调”时，只调整指定的间距、文案、颜色或交互；不顺带换布局、主题、导航和业务结构。用户明确重做时，按新目标移除废弃路径，不保留无职责的转发层。
-- 开始前检查工作区，保留已有未提交改动。不使用覆盖、重置或批量格式化来清理他人的工作；不改相邻仓库或任务外模块。
-- 一次改动对应一个明确目的。不要顺手升级工具、重排目录、改锁文件、增加基础设施或批量重命名。必要新增依赖时说明它解决的问题，并先检查现有能力。
-- 直接复用已有基础组件和工具；只有实际重复或独立职责才抽取。不要为未来可能需求建立通用引擎、配置平台或多层包装。
-- 产品界面使用用户能理解的文案，不暴露存储键、接口字段或内部实现。新增行为、持久化、清理范围必须能从真实操作解释清楚。
+| 任务类型                                     | 必读现行文档                                       | 对应代码入口                                   |
+| -------------------------------------------- | -------------------------------------------------- | ---------------------------------------------- |
+| 路由、页面职责、视觉标尺、存储隔离与竞态规则 | [架构与交互规范](docs/architecture.md)             | `src/views/`、`src/components/`、`src/stores/` |
+| 客户端全部 HTTP 接口与字段契约               | [Client API（镜像）](docs/contracts/client.md)     | `src/api/`、`src/types/`                       |
+| 实体关系、ID、编码与题目指纹                 | [API 数据模型](../passitai-api/docs/data-model.md) | `src/generated/`、`src/utils/`                 |
+| 本地构建、环境变量、缓存与 Cloudflare 发布   | [运维手册](docs/ops.md)                            | `vite.config.ts`、`wrangler.jsonc`             |
+| 待对接 P0 事项（如有）                       | `docs/todo/p0-*.md`（优先于新需求处理）            | 对应受影响模块                                 |
 
-## 工程与命名
+## 4. 架构边界与硬红线（强制）
 
-技术栈为 Vue 3、TypeScript、Vite、Vue Router、Pinia、ofetch、Tailwind CSS、daisyUI；包管理器为 pnpm。版本和脚本以 `package.json`、锁文件为准，不引入第二套框架、包管理器或锁文件。
+### 模块与结构边界
 
-| 位置                           | 职责                                                    |
-| ------------------------------ | ------------------------------------------------------- |
-| `src/views/<业务>/`            | 路由页面，协调请求、筛选、状态与导航                    |
-| `src/components/common/`       | 无业务请求的基础 UI，通过 props、事件和插槽协作         |
-| `src/components/<业务>/`       | 独立业务交互，必要时直接使用对应 Store                  |
-| `src/composables/`             | 可复用的响应式逻辑及生命周期管理                        |
-| `src/api/`                     | HTTP 协议、类型及必要的数据适配，统一使用 `api/http.ts` |
-| `src/stores/`                  | 跨组件共享的会话或业务状态，不收纳所有页面临时状态      |
-| `src/types/`、`src/constants/` | 业务类型与手写常量                                      |
-| `src/utils/`                   | 无组件生命周期依赖的函数，优先可独立验证                |
-| `src/generated/`               | 后端生成结果，不手改                                    |
-| `tests/`                       | 现有 Node 测试及 TypeScript/Vue 加载辅助                |
+- **目录职责**：`views/<业务>/`（路由页 `XxxView.vue`）、`components/common/`（无业务请求基础 UI）、`components/<业务>/`、`composables/`（`useXxx.ts`）、`api/`（统一经 `api/http.ts`）、`stores/`、`types/`（统一经 `@/types` 聚合导出）、`constants/`（含 `STORAGE_KEYS`）、`utils/`（纯函数）、`generated/`（只读）。
+- **已确认结构边界**：`FavoritesView` 与 `MistakesView` 独立维护页面（共用 `useCollectionGroups`，不合并为 `LibraryView`）；普通题集、收藏、错题统一进入 `PracticeView`（不重建独立 `PaperView`）；考试计划统一使用 `exam-plan` / `useExamPlanStore`。
 
-- Vue 组件使用 `PascalCase.vue`，页面使用 `XxxView.vue`，组合式函数使用 `useXxx.ts`，普通模块使用 kebab-case。方法、变量表达具体业务，避免模糊的 `handleData`、`commonList` 等命名。
-- 模块别名使用 `@/`。注释解释约束、原因和边界，不复述代码；删除被改动逻辑的失效注释。
-- 格式由 oxfmt 负责：两空格、单引号、无分号、导入排序；JSONC 无尾逗号。只格式化本次涉及文件，不手工争论格式或修改生成文件。
+### 不可逾越的红线
 
-### `types`、`constants`、`utils`、`stores` 模块契约
+- **严禁手改镜像与生成文件**：`docs/contracts/client.md`（源在 `../passitai-api/docs/contracts/client.md`）与 `src/generated/*.ts` 均由 `passitai-api` 的 `pnpm sync` 生成，绝不直接编辑。
+- **零凭据泄露**：绝不打印 Token、密码、完整会话或用户答案；`VITE_` 属于公开构建内容，禁止放密钥。
+- **视觉与弹窗统一**：复用 `neo` / `neo-dark` 语义色（禁止硬编码 Tailwind 调色板如 `emerald-*` / `red-*`），底部弹层用 `BasePopup`、居中弹层用 `BaseDialog`，不另造遮罩系统。
+- **存储与数据隔离**：发布缓存与本地作答分开，禁止用 `localStorage.clear()` 处理版本更新；明确区分 `subjectId` 与 `subjectCode`、`favId` 与 `mistakeId`，绝不混用。
 
-- **`src/types/`（单一模型与统一聚合导出）**：
-  - 统一使用 `export type` 声明业务类型，通过 `src/types/index.ts` 聚合导出；`src/types/` 外部统一从 `@/types` 导入，不混用 `@/types/<子模块>` 深层导入。
-  - 字段命名严格对齐 `client-api.md`（如 `favId`、`mistakeId`）；不为同一业务概念建立多套近似结构或无区分语义的同义别名（如 `type A = B`），也不拆出只有一两行的碎片类型文件。接口或页面移除后同步删除废弃类型。
-- **`src/constants/`（集中管理常量与存储/事件标识）**：
-  - 只存放跨模块复用的业务常量、存储键及前缀（`STORAGE_KEYS`）、自定义事件名；不在 `utils` 或组件中散落硬编码 `passitai:*` 键名，也不把纯常量文件放进 `src/utils/`。
-  - 后端枚举与展示映射优先使用 `src/generated/` 生成结果；手写常量在消费方移除后立即清理，不留零引用常量文件。
-- **`src/utils/`（纯函数与单一领域规则）**：
-  - 只放无组件生命周期依赖的纯函数；持有响应式状态（`ref` / `computed` / `watch`）的模块应归入 `src/composables/` 或 `src/stores/`。
-  - 同一业务规则（如题目选项解析与判分、时区日期格式化、带容错的 Storage 读写）在 `utils` 内只保留一套实现，禁止在不同工具文件中各写一套近似解析或归一化逻辑。
-  - 保持实现简洁直接，不为简单本地状态设计多层包装、冗余同步读回校验或脱离实际业务规模的复杂状态机。
-- **`src/stores/`（单一异步状态范式与统一会话重置）**：
-  - 只管理跨组件共享的会话或服务端状态；弹层开合、按钮 `saving`、局部输入草稿留在组件内。
-  - 远程状态/配置类 Store 统一使用 `createSessionGuard()`（或基于它的 `useRemoteSettings`）处理并发读取去重、写入作废在途读取及串行提交；异步状态命名统一为 `isLoaded`、`isLoading`、`error: Ref<string | null>` 及 `load()` / `save()` / `reset()`，不在不同 Store 中混用 `loading`、`error: ''`、自建 `epoch/readVersion` 等第二套范式。
-  - 会话切换与退出由 `useAuthStore` 单点调用各 Store 的 `reset()`，各业务 Store 内部不再重复 `watch` 会话 Token。
+## 5. 编码质量与工程规范
 
-## Vue 3 与 TypeScript
+- **风格与类型**：`<script setup lang="ts">` + Composition API，两空格、单引号、**无分号**（`oxfmt` 仅格式化改动文件）；TypeScript `strict`（零 `any`、禁用大范围断言掩盖接口不符）；`src/types/` 外部统一从 `@/types` 导入。
+- **单一异步 Store 范式**：远程配置/状态 Store 统一使用 `createSessionGuard()`，状态命名统一 `isLoaded / isLoading / error: Ref<string | null>` 与 `load() / save() / reset()`；由 `useAuthStore` 单点调用各 Store `reset()`，业务 Store 不重复 `watch` Token。
+- **竞态与生命周期防御**：请求发出时固定身份和目标，支持取消的传递 `AbortSignal`，离页/卸载/切账号后忽略迟到响应与旧 401；主动取消不弹业务错误，失败请求保留旧数据与重试入口，绝不伪装为「暂无数据」。
+- **单向数据流与语义化**：不直接修改 props，派生状态用 `computed`；原生语义元素（`button` / `a` / `form`），用户与接口文本默认插值展示不直注 HTML。
 
-- 新组件使用 Composition API 和 `<script setup lang="ts">`，props、事件、双向模型有明确类型。使用现有 Vue 能力，不增加只转发 props/事件的包装组件。
-- 单向数据流：不直接修改 props 或跨组件偷改内部状态。表单用草稿，确认后提交；展示派生值优先 `computed`，不重复保存能推导出的状态。
-- `watch` 用于明确副作用，依赖和清理可追踪；避免用多组互相触发的 watcher 同步同一份数据，不为重复请求叠加监听。
-- 页面局部 loading、弹层开合、筛选和输入留在页面；确有共享需求才进 Store。不要为了复用几个字段建立 Store 或全局事件总线。
-- 监听、计时器、订阅及请求在对应生命周期收尾。DOM 操作优先模板 ref，限定组件范围，不用全局选择器绕过 Vue 状态管理。
-- 接口边界使用明确类型，外部未知数据先校验再收窄；不使用 `any`、大范围类型断言或非空断言掩盖接口不符。可空值、数组越界和非法路由参数有明确处理。
-- 列表 key 优先稳定业务 ID；交互使用原生 button、a、form 等语义元素。用户及接口文本默认插值展示，不直接作为 HTML 注入。
+## 6. 核心命令与验证口径
 
-## 请求、状态与数据
+| 命令          | 说明                                                      |
+| ------------- | --------------------------------------------------------- |
+| `pnpm dev`    | 启动本地 Vite（端口 `5180`，代理本机 API）                |
+| `pnpm build`  | 执行 Vite 生产构建（需 HTTPS `VITE_API_BASE_URL`）        |
+| `pnpm check`  | 串行执行 `vue-tsc`、`oxlint`、`oxfmt --check` 与 `eslint` |
+| `pnpm test`   | 执行 `node --test tests/*.test.mjs` 隔离回归测试          |
+| `pnpm deploy` | 发布已构建的 `dist/` 至 Cloudflare Workers                |
 
-- 所有业务请求经现有请求层，组件不新建一套 fetch 客户端，不重复拼接鉴权、提示和 401 清理。API 地址来自已配置环境，不在页面硬编码域名。
-- 异步列表明确区分加载、成功、空态与失败，失败提供可理解的重试方式；不能将请求失败显示为“暂无数据”。提交防止重复，失败保留可重试输入，不提前宣告成功。
-- 请求发出时固定身份和资源上下文。支持取消的请求传递 `AbortSignal`，离页或依赖变化时清理；无论是否能取消，都检查请求顺序、当前账号和页面状态，防止迟到结果及旧 401 污染新会话。
-- 主动取消不弹业务错误；错误只在一个合适位置提示。静默忽略需要有明确理由，不用空 catch 隐藏真实失败。
-- 只缓存有明确作用域、失效条件和清理方式的数据。持久化业务状态按账号与资源隔离，先复用既有工具，不散落读写 localStorage/sessionStorage。
-- 数据 ID、专业码、完整科目业务码保持区分。接口字段按当前契约使用，不在前端机械将 `subjectId` 改成 `subjectCode`，也不把二者直接互相赋值。
-- 缺少答案、分数、画像或报告时明确未提供，不编造判分或用占位数据冒充真实结果。静态预览只在用户要求时使用，并与已接入能力区分。
-- 不输出 Token、密码、完整会话或用户答案到日志和报错。`VITE_` 变量属于公开构建内容，不能放密钥。
+- 唯一提交前验收口径：**`pnpm check && pnpm test`**；涉及构建或发布配置时额外验证 `VITE_API_BASE_URL=https://api.example.com/api pnpm build`（不触发真实部署）。
 
-## 已确认的结构边界
+## 7. 交付自检清单（Definition of Done）
 
-- 收藏、错题分别使用 `FavoritesView`、`MistakesView`，独立管理列表。不得恢复 `LibraryView + module`，也不因样式相同再次合并页面。
-- 首页题集、收藏分组、错题分组统一落到 `PracticeView`，不重建独立 `PaperView` 预览页；来源及分组由路由 props 明确传入。
-- 考试计划统一使用 `exam-plan`、`useExamPlanStore` 和 `plan`，不恢复 `practice-scope`。具体流程以已确认的前端契约为准。
-- 路由、接口和文件明确重命名后同步调用方、测试及对应文档；不擅自添加旧地址重定向、导出别名或兼容层。
+每次完成改动前逐项核对：
 
-## H5 UI 与浏览器约束
-
-- 沿用现有 `neo` / `neo-dark` 主题、Tailwind 语义色和 daisyUI 控件，优先使用既有图标。正确/错误等语义不只靠颜色区分，文字和状态名称应可读。
-- 底部弹层用 `BasePopup`，居中确认或简短表单用 `BaseDialog`。保留焦点、关闭、滚动及提交中的行为，不另造遮罩和弹窗系统。
-- 使用现有页面容器、留白和安全区规则；新增页面不嵌套 `main`。小屏检查长文本、软键盘、固定底栏、触摸操作和横向溢出，不能通过裁切隐藏信息来假装修复布局。
-- 保留 `returnTo`、合法 query、history 返回及内容加载后的滚动恢复。避免无条件 `router.back()`、每次加载强制置顶或用多份状态互相覆盖。
-- 微信内置浏览器、Safari、前后台切换及多标签状态按实际验证记录；不假定它们共享存储，也不将构建通过写成真机验证通过。
-- 发布缓存与本地作答分开；不得用清空站点存储处理版本更新。更改存储结构时先考虑已有记录与账号隔离，不静默丢弃作答。
-
-### 视觉、图标、字体与颜色规范（以首页为基准）
-
-全站以首页（`HomeView`、`ExamPlanCard`、`HomePracticeResources`、`NotificationStrip`）确立的 2026 扁平清透风格（`neo` / `neo-dark` 清透鸢尾色系，见 `src/assets/styles/app.css`）作为视觉 Token 基准。**改造既有页面时保持原有布局结构与信息流，仅对齐色彩、字号、图标与深浅标尺，不强行改写页面结构或把作答/阅读页拆成多张卡片。**
-
-- **背景画布与表面层级**：
-  - 列表/聚合类页面画布：`bg-base-200/80 dark:bg-base-100`（浅色冷雾浅灰、深色石墨黑底），水平边距 `px-4`，内容块用扁平卡片 `rounded-2xl bg-base-100 dark:bg-base-200`（默认不加投影、不加 `ring` 外描边、不加背景光晕；下拉浮层和弹窗除外）。
-  - 沉浸阅读/作答类页面（如 `PracticeView`）：保留原版连续 `bg-base-100` 画布与分段排布，不强行加灰底外框。
-  - 浅底槽（次要按钮、未选模式槽、进度条轨道、输入框底、设置开关行）：`bg-base-200/65 dark:bg-base-300/45`。
-  - 卡片/列表行按压反馈：`active:bg-base-200/60 dark:active:bg-base-300/50`；弱分割线统一 `bg-base-content/[0.06] dark:bg-base-content/[0.08]`（或 `border-base-content/[0.06] dark:border-base-content/[0.08]`；列表内缩线配合 `px-3.5` + `size-9` + `gap-3` 左缩进 `left-[3.875rem] right-3.5`）。
-  - 顶部/底部固定栏：`bg-base-100/92 backdrop-blur-xl` + `border-base-content/[0.06] dark:border-base-content/[0.08]`。
-- **颜色与透明度层级**：
-  - 统一使用主题语义色（`primary` / `secondary` / `accent` / `info` / `success` / `warning` / `error` / `ai`），**禁止硬编码 Tailwind 调色板**（如 `emerald-*`、`red-*`、`blue-*`），确保浅/深色自动平衡。
-  - 文字四级深浅：主文字 `text-base-content` → 交互次文字 `text-base-content/70` → 副标题/元信息/说明 `text-base-content/55` → 装饰箭头 `text-base-content/30`。
-  - 语义浅底统一 `/10`（`bg-<tone>/10 text-<tone>`；深色强调块可用 `dark:bg-<tone>/15`；中性图标块 `bg-base-200/75 text-base-content/65 dark:bg-base-300/50`）；激活态 Tab / 分段胶囊统一 `/12`（`dark:bg-<tone>/18`）。
-- **字体大小与字重**：
-  - 主卡片/顶栏标题：`text-base font-semibold leading-snug tracking-tight`（16px）；题干沿用 `text-base font-medium`。
-  - 分区标题：`text-[15px] font-semibold leading-tight tracking-tight`（15px）。
-  - 列表项标题 / 选项文本 / 独立主按钮：`text-sm font-medium leading-snug`（14px；长解析正文使用 `leading-relaxed`）。
-  - 副标题 / 元信息 / 紧凑控件与胶囊：`text-xs leading-snug`（12px；控件 `font-medium`，激活态 `font-semibold`）。
-  - 微标签 / 未读角标 / 底部工具栏标签：`text-[11px] font-medium`（数字角标 `font-semibold tabular-nums`）。避免混用零散的 `10px`、`13px`、`17px`。
-- **图标大小与容器**：
-  - 统一使用 Lucide 默认描边宽度，不零散覆盖 `stroke-width`（底部主导航激活态除外）。
-  - 主列表行图标块 `size-9 rounded-xl` + `16px`；顶部操作/返回按钮 `size-9` + `18px`；宫格小图标 `size-7 rounded-lg` + `15px`；行内按钮/筛选图标 `14px`；列表右箭头/独立操作图标 `15px`；状态反馈图标 `16px`；底部导航/操作栏图标 `18px`–`19px`；空态图标块 `size-12 rounded-2xl` + `24px`。
-- **圆角层级（同心递减，该圆才圆）**：
-  - **大容器 `rounded-2xl`（16px）**：页面主卡片、独立列表卡片、居中弹窗、底部抽屉顶部（`rounded-t-2xl`）、下拉浮层、全宽独立卡片按钮、空态大图标块（`size-12`）。
-  - **中控件与内嵌块 `rounded-xl`（12px）**：输入框、选择器、主/次按钮（`h-9`–`h-11`）、练习选项行、弹层内行槽/列表块、行内错误提示条、分段切换外框、主列表图标块（`size-9`）。
-  - **小控件与小块 `rounded-lg`（8px）**：紧凑子按钮（`h-7`–`h-8` / `size-7`–`size-8`，如重试、清除、排序箭头、密码显隐）、分段切换内激活项、宫格小图标块（`size-7`）、矩形题数标签。
-  - **微方标 `rounded-md`（6px）**：多选题方形字母标（`size-6`，与单选圆形明显区分）。
-  - **全圆/胶囊 `rounded-full`**：仅用于头像、纯图标圆形按钮、单选字母标、答题卡圆题号、状态点/未读角标、进度条、轻量筛选胶囊（科目 chips / 管理 / 只看未读）、微状态标签（`11px`）及全局轻提示；矩形按钮与输入框不使用 `rounded-full`。
-
-## 验证与交付
-
-| 改动           | 验证要求                                                                   |
-| -------------- | -------------------------------------------------------------------------- |
-| 仅文档         | 格式、链接及与当前代码的一致性，不为此重复业务构建                         |
-| 逻辑或接口适配 | 有针对性的行为验证，完成相关测试及 `pnpm run check`                        |
-| 页面交互或布局 | 验证实际入口、空态/错误态和小屏；有可用浏览环境时实际操作并说明覆盖范围    |
-| 构建或部署配置 | 校验生产构建，确认环境变量、SPA 回退及发布链路；不以开发机耗时推断 CF 速度 |
-
-- 沿用现有 `node --test tests/*.test.mjs` 测试体系，不为本次改动引入另一套测试框架。回归测试优先覆盖状态转换、账号切换、迟到响应、路由与真实协议；不只断言实现细节或复制实现。
-- 修复缺陷、改变业务逻辑时补充有价值的回归；低影响的文案/间距改动不机械新增测试。不得靠删除断言、放宽类型或跳过检查使结果变绿。
-- `pnpm run check` 包含类型、测试、lint、格式。生产构建需要 HTTPS `VITE_API_BASE_URL`；未要求发布时，构建验证不触发部署。正式发布继续走 CF 在线构建，细节见维护文档。
-- 修改后检查 diff，仅保留任务相关文件。交付说明实际变化、验证结果和未解决限制；没有运行的检查明确写未运行，不虚报测试、部署或功能完成。
-- 文档归属及按需建目录见[前端契约](docs/frontend-contract.md#文档维护)。实施时优先更新已有章节，按实际证据标记功能状态。
-- 确需新增文档时，必须先说明拟新增的文件、用途，以及现有文档为何无法承载，取得用户明确确认后才能创建。普通开发任务或“同步文档”的要求不视为新增文档授权；用户已明确要求创建指定文档时，无需重复确认。
+1. **优先清 P0**：若 `docs/todo/` 存在 `p0-*.md`，先核对处理并在验收后删除。
+2. **范围干净**：仅保留任务相关文件，无硬编码调色板、无手改 `src/generated/` 或 `docs/contracts/client.md`。
+3. **测试跟进**：逻辑、状态流转、账号切换或协议适配改动已补/改 `tests/*.test.mjs`，不弱化原断言。
+4. **关键规则落文档（一规则一归属）**：路由、存储键、视觉标尺或核心交互边界变动已同步更新 [docs/architecture.md](docs/architecture.md)（只写现在时快照）。
+5. **实跑门禁**：按需 `pnpm exec oxfmt <改动文件>` 后实跑 `pnpm check && pnpm test` 并如实汇报结果。

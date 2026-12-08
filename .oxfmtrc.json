@@ -4,7 +4,7 @@
   "singleQuote": true,
   "sortImports": true,
   "sortPackageJson": false,
-  "ignorePatterns": ["src/generated/**", "docs/client-api.md", "pnpm-lock.yaml"],
+  "ignorePatterns": ["src/generated/**", "docs/contracts/client.md", "pnpm-lock.yaml"],
   "overrides": [
     {
       "files": ["**/*.jsonc"],

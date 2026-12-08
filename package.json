@@ -6,15 +6,10 @@
   "packageManager": "pnpm@12.16.1",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm type-check && vite build",
-    "preview": "vite preview",
-    "deploy": "wrangler deploy",
-    "type-check": "vue-tsc --build",
+    "build": "vite build",
+    "check": "vue-tsc --build && oxlint . && oxfmt --check . && eslint . --cache",
     "test": "node --test tests/*.test.mjs",
-    "lint": "oxlint . && eslint . --cache",
-    "lint:fix": "oxlint . --fix && eslint . --fix --cache",
-    "format": "oxfmt .",
-    "check": "pnpm type-check && pnpm test && pnpm lint && pnpm format --check"
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@lucide/vue": "^1.66.0",

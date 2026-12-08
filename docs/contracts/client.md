@@ -1,10 +1,9 @@
 # Client API
 
-本契约以 API 路由、schema 和服务实现为准。唯一源为 `passitai-api/docs/client-api.md`。
-Neo 和 Desktop 各自的 `docs/client-api.md` 都是逐字节镜像。更新源文件后，在 API 项目执行 `pnpm sync` 并检查镜像。
+本契约以 API 路由、schema 和服务实现为准。唯一源为 `passitai-api/docs/contracts/client.md`。
+Neo 和 Desktop 各自的 `docs/contracts/client.md` 都是逐字节镜像。更新源文件后，在 API 项目执行 `pnpm sync` 并检查镜像。
 各客户端的实际接入状态随各自的实现确认。
-Neo 已接入下列账户、考试计划和题库读取接口，题集预览按服务端分组和题序展示。单独同步 Neo 题集类型和布局可运行
-`node scripts/sync-domain-values.mjs --neo-catalog`。基础路径为 `/api`，仅接受客户端登录签发的
+Neo 已接入下列账户、考试计划和题库读取接口，题集预览按服务端分组和题序展示。基础路径为 `/api`，仅接受客户端登录签发的
 `app` scope JWT。除注册、登录外，所有接口都需要：
 
 ```http
@@ -12,7 +11,7 @@ Authorization: Bearer <app-token>
 ```
 
 当前题库重写范围为 `0001–0009`，覆盖用户、全国专业、省份科目、科目考期、题集、题目和练习模板。
-科目画像（`0004 subject_profiles`）当前仅做后台骨架建档，暂不开放客户端画像与评分业务接口。客户端已开放重复题/相似题查询、错题错次累计、高频错题、按主考点聚合错题以及 `0015 user_practice_records` 交卷判分与历史摘要。练习包、通知等其余后续表仍按各节状态为准。
+科目画像（`0005 subject_profiles`）当前仅做后台骨架建档，暂不开放客户端画像与评分业务接口。客户端已开放增量同步清单、重复题/相似题查询、错题错次累计、高频错题、按主考点聚合错题以及 `0015 user_practice_records` 交卷判分与历史摘要。练习包、通知等其余后续表仍按各节状态为准。
 机器人和生成相关代码完全不在本轮范围内。
 
 新资源路由尽量对应表名，表名的下划线在 URL 中写为连字符。关联专业、科目使用完整业务 `code`，内部 `id` 仅定位记录。
@@ -53,7 +52,7 @@ HTTP 2xx、`ok: true` 表示成功；HTTP 4xx/5xx、`ok: false` 表示失败，�
 `HTTP 413`、`{ ok: false, message: "请求体不能超过 1 MiB", data: null }`。
 正文大小限制不代替各接口的字段校验，也不是请求频率限制。
 
-接口结果以 **HTTP status** 判定：`200` / `201` 成功（`201` 仅用于交卷记录创建）；`400` 参数/请求体校验失败；`401` 登录凭证错误、未登录或 token 失效；`403` 权限不足；`404` 资源或接口不存在；`409` 唯一/状态冲突；`413` 请求正文超过 1 MiB；`429` 请求限流；`500` 服务端异常；`502` / `503` / `504` 上游异常、依赖不可用或超时。所有响应携带 `X-Request-Id`，不返回顶层 `code`，客户端不维护业务错误码字典。
+接口结果以 **HTTP status** 判定：`200` / `201` 成功（`201` 仅用于交卷记录创建）；`304` 条件请求未变更（仅 `GET /api/sync/manifest` 携带 `If-None-Match` 匹配 `ETag` 时返回空响应体）；`400` 参数/请求体校验失败；`401` 登录凭证错误、未登录或 token 失效；`403` 权限不足；`404` 资源或接口不存在；`409` 唯一/状态冲突；`413` 请求正文超过 1 MiB；`429` 请求限流；`500` 服务端异常；`502` / `503` / `504` 上游异常、依赖不可用或超时。所有响应携带 `X-Request-Id`，不返回顶层 `code`，客户端不维护业务错误码字典。
 `ok` 是布尔值，必须与 HTTP 状态一致，不使用 HTTP 200 包装失败。请求入口校验成功正文的
 `ok === true`，鉴权、重试和错误分类依据 HTTP 状态；`message` 只用于展示，不用于程序分支。
 答错题、空列表等业务结果不等于请求失败，接口处理成功仍返回 `ok: true`。
@@ -223,15 +222,47 @@ interface ChangeEmailBody {
 （注：实践考核科目 `examType = 'practical'` 仅作展示，`GET /api/practice/resources` 固定返回空数组 `[]`。）
 
 详情附 `sections: [{ name, questionType?, perScore?, answerCount?, questionIds, items }]`（存在选答题如论述 3 选 2 时返回 `answerCount < questionIds.length`，主观自评与估分按该分组最高 `answerCount` 题得分汇总封顶）。
-每个 `items` 含 `id / subjectCode / knowledgePoints / title / type / A / B / C / D / E / F / correctAnswer / aiAnswer / aiMemoAnswer / explanation`，保持分组和题序。
+每个 `items` 含 `id / subjectCode / knowledgePoints / title / type / options / correctAnswer / aiAnswer / aiMemoAnswer / explanation`（其中 `options` 为 `Partial<Record<'A'|'B'|'C'|'D'|'E'|'F', string>>`，判断题与主观题固定为 `{}`），保持分组和题序。
 相似题接口返回 `{ questionId, subjectCode, knowledgePoints, primaryPoint, items }`（每条含 `matchType: 'duplicate' | 'similar'`、`knowledgePoints` 与 `matchedPointKeys`；未打标题目也可通过指纹命中重复/同选项混淆题）；仅返回当前用户可见的启用题目，不含来源原文与指纹字段。
-`correctAnswer` 为正确/参考答案字符串，`aiAnswer` 为 AI 润色完整答案或 null，`aiMemoAnswer` 为 AI 提炼的背诵精简答案或 null（仅文字主观题有值，便于报告页与解析页切换背诵视图），`explanation` 为解析字符串或 null，用于练习确认后的即时对错反馈与解析展示；选择题沿用现有答案格式。
+`correctAnswer` 为正确/参考答案字符串（单选如 `'A'`，多选逗号分隔如 `'A,C'`，判断固定为 `'true'` / `'false'`，主观题为参考答案正文），`aiAnswer` 为 AI 润色完整答案或 null，`aiMemoAnswer` 为 AI 提炼的背诵精简答案或 null（仅文字主观题有值，便于报告页与解析页切换背诵视图），`explanation` 为解析字符串或 null，用于练习确认后的即时对错反馈与解析展示。
 `GET /api/practice/papers/:paperId` 读取已有题目、答案和背诵精简答案。内部采分点规则由服务端用于交卷判分，缺失或过期时用参考答案在本地拆解要点。题集主观题清洗由管理员发起。
 不返回来源原文、指纹或其他用户资料。题目必须同科目、归属兼容、启用且未删除。
 存在缺题、重复题、无效分组或题型冲突时返回 409，不静默丢题。空题集不能作为启用题集读取。
 
 Neo 首页按科目加载练习模板，从模板的 `list` 获取可打开的题集。收藏和错题使用各自的列表与练习接口。已知题集 ID 可用于读取单份题集详情。
 旧 `/api/papers`、`/api/papers/:id`、`/api/practice/entries`、`/api/users/me/practice-scope`、`/api/users/me/practice-plan`、`/api/practice/plan`、`/api/practice/scope` 和 `/api/profile` 已移除，不提供别名。
+
+### 增量同步清单
+
+| Method | Path | 说明 |
+| --- | --- | --- |
+| GET | `/api/sync/manifest?subjectCodes=` | 两层增量同步清单（全局目录版本 + 指定科目的画像/槽位/公开题集内容版本，支持 `ETag` / `If-None-Match` → `304`） |
+
+查询参数 `subjectCodes` 选填，逗号分隔的科目国标代码列表（去重后最多 30 个，自动按字典序规范排序）；省略或为空时仅返回全局 `catalogVersion` 与空 `subjects: []`。非法科目码或超过 30 个返回 `400`。
+
+```ts
+interface SyncManifestData {
+  catalogVersion: string // 12 位小写 hex，覆盖 majors + major_summaries + subjects
+  subjects: Array<{
+    subjectCode: string
+    manifestVersion: string // 12 位小写 hex，覆盖 profileVersion + resources
+    profileVersion: string | null // ISO 8601 UTC 或 null
+    resources: Array<{
+      id: string // pres + 12 位小写 hex
+      type: 'baseline' | 'pastExams' | 'mockExams' | 'aiEnhance'
+      papers: Array<{
+        paperId: string
+        contentVersion: string // 12 位小写 hex，覆盖题集结构及所含全部题目内容
+        questionCount: number
+      }>
+    }>
+  }>
+}
+```
+
+- 仅返回启用笔试科目（禁用、删除或 `examType = 'practical'` 的科目自动省略）及启用公开题集（`ownerId = null`）；用户私有 `aiEnhance` 题集不进入本清单，仍由 `/api/practice/resources` 读取。
+- 响应附带 `ETag` 与 `Cache-Control: private, no-cache`（CORS 已放行请求头 `If-None-Match` 并暴露 `ETag`）；客户端携带匹配 `If-None-Match`（支持弱标签 `W/` 与逗号列表）且内容未变时直接返回 `304 Not Modified`（空响应体）。
+- 任一引用题目的题干、选项、答案、解析、AI 辅助答案、考点或状态变更后，仅对应题集的 `contentVersion` 与所属科目的 `manifestVersion` 立即变化；同 `paperId` 的题面小修客户端静默刷新并保留未提交草稿。
 
 ## 4. 练习模块
 
@@ -576,7 +607,7 @@ interface UserSubjectEvaluation {
 }
 ```
 
-- 核心评估口径详见 [练习资源、用户画像与科目评估核心业务设计](design/practice-training-and-evaluation.md)（接口仅返回结构化得分与错题薄弱特征，不绑定特定前端可视化形态）：
+- 核心评估口径详见 [assessment.md](../../../passitai-api/docs/domains/assessment.md)（接口仅返回结构化得分与错题薄弱特征，不绑定特定前端可视化形态）：
   - **综合评估唯一评价模型**：按 5 项默认权重（`baseline 0.40 / pastExams 0.20 / mockExams 0.15 / aiEnhance 0.15 / paperStructure 0.10`，后台未配置公共槽位自动归一化，已配置未练计 `0`）汇总卷面综合分 `rawScore`，再乘以按每个已练考点 `lastAt` 距今天数平均的 4 档记忆保鲜系数 `memoryRetention`（默认 `≤7天 1.00 / 8–14天 0.95 / 15–30天 0.85 / >30天 0.75`），一步产出 PassIt 最终得分 `estimatedScore = round1(rawScore × memoryRetention)`；
   - **主观题底线保护**：当全局 `evaluation-model.passRule.requireSubjectiveForPass = true` 且科目含主观题但样本不足时，`readinessLevel` 最高封顶 `building`，并在 `diagnosis.gaps` 返回 `subjective_insufficient`（纯客观题科目自动豁免）；
   - **错题特征画像驱动千人千练**：`weaknessProfile` 与 `recommendations` 聚焦用户最关心的「薄弱知识点、历史错次、丢分题型（多选/主观）、顽固与混淆错题、超期未复习考点」，直接输出可执行动作（`paper`、`mistakes` 或携带 `enhanceType / pointKeys / questionTypes` 的 `aiGenerate`）。
@@ -618,12 +649,12 @@ interface GeneratedAiEnhancePaper {
 | `DELETE` | `/api/favorites`                                   | 按三元组取消收藏（幂等）                   | 可用 |
 | `DELETE` | `/api/favorites/:recordId`                         | 按收藏记录 ID 取消（收藏训练页）           | 可用 |
 | `DELETE` | `/api/favorites/all`                               | 清空当前用户全部收藏                       | 可用 |
-| `GET`    | `/api/favorites/practice?subjectId=` / `?paperId=` | 收藏练习数据（与练习题集 paper 同构）      | 可用 |
+| `GET`    | `/api/favorites/practice?subjectCode=` / `?paperId=` | 收藏练习数据（与练习题集同构）             | 可用 |
 
 收藏和取消使用训练页的三元组请求体：
 
 ```json
-{ "questionId": "qstxxx", "subjectId": "subxxx", "paperId": "papxxx" }
+{ "questionId": "qstxxx", "subjectCode": "13811", "paperId": "papxxx" }
 ```
 
 题目、题集必须启用、未删除且属于平台或当前用户，题目须在题集中，否则 HTTP 404；
@@ -649,42 +680,41 @@ interface GeneratedAiEnhancePaper {
 
 ```ts
 // groupBy=subject（默认）
-{ items: Array<{ subjectId: string; subjectName: string; questionCount: number; lastCollectedAt: string }>, totalQuestionCount: number }
+{ items: Array<{ subjectCode: string; subjectName: string; questionCount: number; lastCollectedAt: string }>, totalQuestionCount: number }
 
 // groupBy=paper：按记录固化的题集上下文分组
-{ items: Array<{ paperId: string; paperName: string; subjectId: string; subjectName: string; questionCount: number; lastCollectedAt: string }>, totalQuestionCount: number }
+{ items: Array<{ paperId: string; paperName: string; subjectCode: string; subjectName: string; questionCount: number; lastCollectedAt: string }>, totalQuestionCount: number }
 ```
 
-按题集分组的 `paperName` 和题集练习的 `paper.name` 与普通练习及管理后台一致，统一展示题集存储名称 `papers.name`；按科目使用科目名。
+按题集分组的 `paperName` 和题集练习的 `name` 与普通练习及管理后台一致，统一展示题集存储名称 `papers.name`；按科目使用科目名。
 名称变化不改变收录上下文、题目 ID 或实际 paperId，也不合并名称相同的分组。
 
-练习接口 `subjectId` 与 `paperId` 二选一：按科目取该科目全部收藏题；按题集只取收录记录的
+练习接口 `subjectCode` 与 `paperId` 二选一：按科目取该科目全部收藏题；按题集只取收录记录的
 `paperId` 与目标题集一致、且仍在该题集 sections 内的收藏题，不混入其他题集收录的共享题目。
-按题型重新分组、按收藏时间倒序。返回与
-下方 `paper` 结构。收藏训练为纯刷题：**不提供交卷**，不产生任何
+按题型重新分组、按收藏时间倒序，直接返回与 `GET /api/practice/papers/:paperId` 同构的题集对象（无外层 `paper` 包装）。收藏训练为纯刷题：**不提供交卷**，不产生任何
 服务端记录。分组默认名称使用统一题型文案（如 `single`→`单选题`、`multiple`→`多选题`）；
-按科目聚合不返回顶层 `paper.id`；按题集返回真实题集 ID，不再返回 `fav:` 虚拟 ID。
+按科目聚合不返回顶层 `id`；按题集返回真实题集 ID，不再返回 `fav:` 虚拟 ID。
 每道题的 `paperId` 保留原收录题集上下文，不因按科目进入而丢失。取消后重新收藏仍提交该题的三元组。
-`items` 额外携带收藏/错题 ID 及收录上下文：
+`items` 与普通题集题目字段完全一致（使用 `type` / `subjectCode` / `options`），并额外携带收藏/错题 ID 及收录上下文：
 
 ```ts
 {
-  paper: {
-    id?: string // 仅按题集返回真实 paperId；按科目不返回此字段
-    name: string // 按科目=科目名；按题集=题集存储名称（papers.name）
-    subjectId: string
-    questionCount: number
-    sections: Array<{
-      name: string // 题型中文名
-      questionType: QuestionType
-      items: Array<PracticePaperItem & {
-        favId: string | null // 当前用户收藏记录 ID（fav），未收藏为 null
-        mistakeId: string | null // 错题练习中的错题记录 ID（wrq）；收藏练习为 null
-        subjectId: string | null
-        paperId: string | null // 收藏发生时的题集
-      }>
+  id?: string // 仅按题集返回真实 paperId；按科目不返回此字段
+  subjectCode: string
+  name: string // 按科目=科目名；按题集=题集存储名称（papers.name）
+  questionCount: number
+  sections: Array<{
+    name: string // 题型中文名
+    questionType: QuestionType
+    questionIds: string[]
+    items: Array<PracticePaperItem & {
+      favId: string | null // 当前用户收藏记录 ID（fav），未收藏为 null
+      mistakeId: string | null // 错题练习中的错题记录 ID（wrq）；收藏练习为 null
+      wrongCount?: number // 仅错题练习返回
+      lastWrongAt?: string // 仅错题练习返回
+      paperId: string // 收藏/错题发生时的题集
     }>
-  }
+  }>
 }
 ```
 
@@ -702,7 +732,7 @@ interface GeneratedAiEnhancePaper {
 | `DELETE` | `/api/mistakes/:recordId`                         | 按错题记录 ID 移除（错题训练页）           | 可用 |
 | `DELETE` | `/api/mistakes`                                   | 按三元组移除错题（答对自动移除，幂等）     | 可用 |
 | `DELETE` | `/api/mistakes/all`                               | 清空当前用户全部错题                       | 可用 |
-| `GET`    | `/api/mistakes/practice?subjectId=` / `?paperId=` | 错题练习数据（与练习题集 paper 同构，附 `wrongCount / lastWrongAt / knowledgePoints`） | 可用 |
+| `GET`    | `/api/mistakes/practice?subjectCode=` / `?paperId=` | 错题练习数据（与练习题集同构，附 `wrongCount / lastWrongAt / knowledgePoints`） | 可用 |
 | `GET`    | `/api/mistakes/points?subjectCode=`               | 按科目画像主考点聚合当前用户错题（返回 `mistakeCount / totalWrongCount / lastWrongAt` 与易错提示） | 可用 |
 | `GET`    | `/api/mistakes/frequent?subjectCode=&minWrongCount=2&limit=20` | 高频错题列表（按 `wrongCount` 降序、最近记错时间降序，附考点提示与完整公开题面） | 可用 |
 
@@ -816,6 +846,7 @@ GET    /api/mistakes/frequent
 
 GET    /api/options/majors
 GET    /api/options/subjects
+GET    /api/sync/manifest?subjectCodes=
 
 GET    /api/notifications
 GET    /api/notifications/summary
