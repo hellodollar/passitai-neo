@@ -65,6 +65,19 @@ function invalidateSession(failedToken: string | null) {
   window.dispatchEvent(new Event(AUTH_INVALIDATED_EVENT))
 }
 
+function isAbortError(error: unknown, signal?: AbortSignal | null): boolean {
+  if (signal?.aborted) return true
+  if (error instanceof Error && error.name === 'AbortError') return true
+  if (
+    error instanceof FetchError &&
+    error.cause instanceof Error &&
+    error.cause.name === 'AbortError'
+  ) {
+    return true
+  }
+  return false
+}
+
 function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error
   // ofetch 只在收到非 2xx 响应时触发 onResponseError；网络/超时错误在这里归一化。
@@ -124,7 +137,9 @@ export async function request<T>(url: string, options?: RequestOptions): Promise
 
     return unwrapEnvelope(result)
   } catch (error) {
-    if (error instanceof SessionChangedError) throw error
+    if (error instanceof SessionChangedError || isAbortError(error, fetchOptions.signal)) {
+      throw error
+    }
     if (
       !isAuthRoute(url) &&
       requestToken &&
@@ -180,7 +195,9 @@ export async function requestConditional<T>(
 
     return { notModified: false, data: unwrapEnvelope(response._data), etag }
   } catch (error) {
-    if (error instanceof SessionChangedError) throw error
+    if (error instanceof SessionChangedError || isAbortError(error, fetchOptions.signal)) {
+      throw error
+    }
     if (
       !isAuthRoute(url) &&
       requestToken &&

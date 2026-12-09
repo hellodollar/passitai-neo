@@ -14,6 +14,7 @@ import HomePracticeResources from '@/components/home/HomePracticeResources.vue'
 import NotificationStrip from '@/components/home/NotificationStrip.vue'
 import SubjectProfileCard from '@/components/subject-profile/SubjectProfileCard.vue'
 import { useBrowseScroll } from '@/composables/useBrowseScroll'
+import type { PracticeResourceType } from '@/generated/practice-resource-values'
 import { useAuthStore } from '@/stores/auth'
 import { useExamPlanStore } from '@/stores/exam-plan'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -49,6 +50,8 @@ const examPlanLoading = computed(
 const subjectOrder = ref<string[]>(initialBrowse.subjectOrder)
 const hiddenSubjectCodes = ref<Set<string>>(new Set(initialBrowse.hiddenSubjectCodes))
 const activeSubjectCode = ref(initialSelection.subjectCode)
+const activeResourceType = ref<PracticeResourceType>(initialSelection.resourceType)
+let chipsInitialized = false
 
 // 科目 chips 单行横滑，左右渐隐提示是否还有未滑出的科目
 const chipsRow = ref<HTMLElement | null>(null)
@@ -88,13 +91,21 @@ const activeSubject = computed(
 )
 
 function selectSubject(code: string) {
+  if (activeSubject.value?.code === code) return
   activeSubjectCode.value = code
+  syncSelectionQuery()
+}
+
+function selectResourceType(type: PracticeResourceType) {
+  if (activeResourceType.value === type) return
+  activeResourceType.value = type
   syncSelectionQuery()
 }
 
 function selectionQuery() {
   return {
     subjectCode: activeSubject.value?.code ?? '',
+    resourceType: activeResourceType.value,
   }
 }
 
@@ -173,23 +184,22 @@ onMounted(() => {
   if (auth.isAuthenticated) void examPlanStore.load()
 })
 
-watch(
-  () => route.query.subjectCode,
-  () => {
-    if (route.name !== 'home') return
-    const selection = parseHomeSelection(
-      route.query,
-      readBrowseState(auth.session?.user.id ?? '', 'home'),
-    )
-    activeSubjectCode.value = selection.subjectCode
-    syncSubjectOrder()
-  },
-)
+watch([() => route.query.subjectCode, () => route.query.resourceType], () => {
+  if (route.name !== 'home') return
+  const selection = parseHomeSelection(
+    route.query,
+    readBrowseState(auth.session?.user.id ?? '', 'home'),
+  )
+  activeSubjectCode.value = selection.subjectCode
+  activeResourceType.value = selection.resourceType
+  syncSubjectOrder()
+})
 
-watch([activeSubjectCode, subjectOrder, hiddenSubjectCodes], () => {
+watch([activeSubjectCode, activeResourceType, subjectOrder, hiddenSubjectCodes], () => {
   if (route.name !== 'home') return
   writeBrowseState(auth.session?.user.id ?? '', 'home', {
     subjectCode: activeSubject.value?.code ?? '',
+    resourceType: activeResourceType.value,
     subjectOrder: subjectOrder.value,
     hiddenSubjectCodes: [...hiddenSubjectCodes.value],
   })
@@ -209,6 +219,7 @@ watch(
     subjectOrder.value = state.subjectOrder
     hiddenSubjectCodes.value = new Set(state.hiddenSubjectCodes)
     activeSubjectCode.value = selection.subjectCode
+    activeResourceType.value = selection.resourceType
     if (userId && auth.isAuthenticated) void examPlanStore.load()
   },
 )
@@ -253,7 +264,8 @@ watch(
         0,
         selected.offsetLeft - row.offsetLeft - (row.clientWidth - selected.clientWidth) / 2,
       )
-      row.scrollTo({ left: targetLeft, behavior: 'smooth' })
+      row.scrollTo({ left: targetLeft, behavior: chipsInitialized ? 'smooth' : 'instant' })
+      chipsInitialized = true
     }
     updateChipsScrollHint()
   },
@@ -422,7 +434,7 @@ watch(
                   <button
                     v-for="subject in visibleSubjects"
                     :key="subject.code"
-                    class="max-w-[9.5rem] shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-[0.97]"
+                    class="flex h-8 max-w-[11rem] shrink-0 items-center truncate rounded-full px-3.5 text-xs transition-all duration-150 active:scale-[0.97]"
                     :class="
                       activeSubject?.code === subject.code
                         ? 'bg-primary font-semibold text-primary-content'
@@ -432,7 +444,7 @@ watch(
                     :aria-pressed="activeSubject?.code === subject.code"
                     @click="selectSubject(subject.code)"
                   >
-                    {{ subject.name }}
+                    <span class="truncate">{{ subject.name }}</span>
                   </button>
                 </div>
                 <span
@@ -504,12 +516,15 @@ watch(
               <HomePracticeResources
                 :subject-code="activeSubject.code"
                 :exam-type="activeSubject.examType"
+                :resource-type="activeResourceType"
                 :refresh-key="resourcesRefreshKey"
                 :training-progress="
-                  activeSubject.examType === 'practical'
+                  activeSubject.examType === 'practical' ||
+                  activeSubjectProfile?.subjectCode !== activeSubject.code
                     ? null
-                    : activeSubjectProfile?.trainingProgress
+                    : activeSubjectProfile.trainingProgress
                 "
+                @update:resource-type="selectResourceType"
                 @open-paper="openPaper"
                 @open-paper-id="openPaperById"
                 @resources-loaded="activeResources = $event"

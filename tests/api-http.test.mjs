@@ -284,3 +284,17 @@ test('请求创建即捕获 Token，迟到成功不泄露到新账号界面', as
   await assert.rejects(oldRequest, (error) => error.name === 'SessionChangedError')
   assert.equal(storedSession().token, 'tok_new')
 })
+
+test('主动取消（AbortSignal）直接透传取消错误，不转为业务网络错误或弹窗提示', async () => {
+  const controller = new AbortController()
+  handler = () => {
+    controller.abort()
+    const error = new Error('The operation was aborted')
+    error.name = 'AbortError'
+    return Promise.reject(error)
+  }
+  await assert.rejects(
+    request('/practice/resources', { signal: controller.signal, notify: true }),
+    (error) => !(error instanceof ApiError),
+  )
+})

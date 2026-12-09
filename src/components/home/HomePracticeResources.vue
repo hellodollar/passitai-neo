@@ -60,8 +60,10 @@ const emit = defineEmits<{
 
 const auth = useAuthStore()
 const { records } = useLocalPracticeRecords()
+const selectedType = defineModel<PracticeResourceType>('resourceType', { default: 'baseline' })
 const resources = ref<PracticeResource[]>([])
-const selectedType = ref<PracticeResourceType>('baseline')
+const resourcesCache = new Map<string, PracticeResource[]>()
+let cachedToken: string | undefined
 const loading = ref(false)
 const error = ref(false)
 const reloadTick = ref(0)
@@ -193,6 +195,10 @@ watch(
   ],
   async ([code, examType, token], _, onCleanup) => {
     error.value = false
+    if (token !== cachedToken) {
+      cachedToken = token
+      resourcesCache.clear()
+    }
     if (!token || !code || examType === 'practical') {
       resources.value = []
       loading.value = false
@@ -202,10 +208,12 @@ watch(
     }
     const controller = new AbortController()
     onCleanup(() => controller.abort())
-    const isSameSubject = resources.value.some((item) =>
-      item.list.some((paper) => paper.subjectCode === code),
-    )
-    if (!isSameSubject) {
+    const cached = resourcesCache.get(code)
+    if (cached) {
+      resources.value = cached
+      loading.value = false
+      emit('resources-loaded', cached)
+    } else {
       resources.value = []
       loading.value = true
       emit('resources-loaded', [])
@@ -213,6 +221,7 @@ watch(
     try {
       const result = await fetchPracticeResources(code, controller.signal)
       if (controller.signal.aborted) return
+      resourcesCache.set(code, result)
       resources.value = result
       if (result.length && !result.some((item) => item.type === selectedType.value)) {
         selectedType.value = result[0]!.type
@@ -340,10 +349,15 @@ onBeforeUnmount(mutationGuard.reset)
               aria-hidden="true"
             />
             <span
-              class="mt-1 block max-w-full truncate text-xs leading-tight"
+              class="mt-1 inline-flex max-w-full items-center gap-0.5 text-xs leading-tight"
               :class="activeResource?.id === resource.id ? 'font-semibold' : 'font-medium'"
             >
-              {{ resource.name }}
+              <span class="truncate">{{ resource.name }}</span>
+              <span
+                v-if="resource.list.length > 0"
+                class="shrink-0 text-[11px] font-medium tabular-nums opacity-55"
+                >{{ resource.list.length }}</span
+              >
             </span>
           </button>
         </div>

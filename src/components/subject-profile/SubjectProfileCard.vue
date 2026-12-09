@@ -42,6 +42,14 @@ const emit = defineEmits<{
 const auth = useAuthStore()
 const { records } = useLocalPracticeRecords()
 const profile = ref<UserSubjectProfile | null>(null)
+const profileCache = new Map<
+  string,
+  {
+    profile: UserSubjectProfile
+    recentVolume: { todayAnswered: number; weeklyAnswered: number } | null
+  }
+>()
+let cachedToken: string | undefined
 const loading = ref(false)
 const error = ref(false)
 const reloadTick = ref(0)
@@ -135,6 +143,10 @@ watch(
   [() => props.subjectCode, () => auth.session?.token, () => props.refreshKey, reloadTick],
   async ([code, token], _, onCleanup) => {
     error.value = false
+    if (token !== cachedToken) {
+      cachedToken = token
+      profileCache.clear()
+    }
     if (!token || !code) {
       profile.value = null
       recentVolume.value = null
@@ -144,8 +156,14 @@ watch(
     }
     const controller = new AbortController()
     onCleanup(() => controller.abort())
-    // 切换科目时清空旧画像；同科目静默刷新时保留卡片避免闪烁
-    if (profile.value?.subjectCode !== code) {
+    // 命中同会话科目缓存时直接展示并后台静默刷新，切科零闪屏；首次冷加载显示骨架
+    const cached = profileCache.get(code)
+    if (cached) {
+      profile.value = cached.profile
+      recentVolume.value = cached.recentVolume
+      loading.value = false
+      emit('profile-loaded', cached.profile)
+    } else {
       profile.value = null
       recentVolume.value = null
       loading.value = true
@@ -159,17 +177,19 @@ watch(
     if (controller.signal.aborted) return
 
     if (profileResult.status === 'fulfilled') {
+      const nextVolume =
+        volumeResult.status === 'fulfilled' ? volumeResult.value : (cached?.recentVolume ?? null)
       profile.value = profileResult.value
+      recentVolume.value = nextVolume
+      profileCache.set(code, { profile: profileResult.value, recentVolume: nextVolume })
       emit('profile-loaded', profileResult.value)
     } else {
       error.value = true
       if (!profile.value) emit('profile-loaded', null)
     }
 
-    if (volumeResult.status === 'fulfilled') {
-      recentVolume.value = volumeResult.value
-    } else {
-      recentVolume.value = null
+    if (profileResult.status !== 'fulfilled') {
+      recentVolume.value = volumeResult.status === 'fulfilled' ? volumeResult.value : null
     }
 
     loading.value = false

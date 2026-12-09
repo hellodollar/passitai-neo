@@ -55,34 +55,46 @@ test('收藏、错题分别记住分组和排序，URL 优先，非法参数不�
   })
 })
 
-test('首页保留科目、管理顺序和滚动位置，忽略旧题集筛选', () => {
+test('首页保留全国科目码、练习资源分类、管理顺序和滚动位置，忽略旧题集筛选', () => {
   global.window = { sessionStorage: storage() }
   writeBrowseState('home', 'home', {
-    subjectCode: 'GD-15044',
+    subjectCode: '15043',
+    resourceType: 'pastExams',
     scrollTop: 630,
-    subjectOrder: ['GD-15044', 'GD-15043'],
-    hiddenSubjectCodes: ['GD-15043'],
+    subjectOrder: ['15043', '13811'],
+    hiddenSubjectCodes: ['13811'],
   })
   const state = readBrowseState('home', 'home')
   assert.deepEqual(parseHomeSelection({}, state), {
-    subjectCode: 'GD-15044',
+    subjectCode: '15043',
+    resourceType: 'pastExams',
   })
   assert.deepEqual(
     parseHomeSelection(
-      { subjectCode: 'GD-15043', paperType: 'errorTarget', paperPage: '3' },
+      { subjectCode: '13811', resourceType: 'mockExams', paperType: 'errorTarget', paperPage: '3' },
       state,
     ),
     {
+      subjectCode: '13811',
+      resourceType: 'mockExams',
+    },
+  )
+  // 兼容旧省前缀科目码与非法资源分类兜底
+  assert.deepEqual(
+    parseHomeSelection({ subjectCode: 'GD-15043', resourceType: 'unknownTab' }, state),
+    {
       subjectCode: 'GD-15043',
+      resourceType: 'baseline',
     },
   )
   assert.equal(state.scrollTop, 630)
-  assert.deepEqual(state.subjectOrder, ['GD-15044', 'GD-15043'])
-  assert.deepEqual(state.hiddenSubjectCodes, ['GD-15043'])
+  assert.deepEqual(state.subjectOrder, ['15043', '13811'])
+  assert.deepEqual(state.hiddenSubjectCodes, ['13811'])
   assert.deepEqual(
     parseHomeSelection({ subjectCode: '../bad', paperType: ['aiPractice'], paperPage: -2 }),
     {
       subjectCode: '',
+      resourceType: 'baseline',
     },
   )
 })

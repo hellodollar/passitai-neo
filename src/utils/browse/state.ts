@@ -1,4 +1,8 @@
 import { STORAGE_KEYS } from '@/constants/app'
+import {
+  practiceResourceTypes,
+  type PracticeResourceType,
+} from '@/generated/practice-resource-values'
 import { diffShanghaiCalendarDays } from '@/utils/date'
 
 /** 收录时间文案：按 刚刚（1 小时内）、今天、昨天、近 7 天、更早分档展示。 */
@@ -20,7 +24,10 @@ type CollectionFilters = {
   sort: 'count' | 'recent'
   order: 'asc' | 'desc'
 }
-type HomeSelection = { subjectCode: string }
+type HomeSelection = {
+  subjectCode: string
+  resourceType: PracticeResourceType
+}
 type BrowseState = CollectionFilters &
   HomeSelection & {
     scrollTop: number
@@ -30,9 +37,15 @@ type BrowseState = CollectionFilters &
 type Query = Record<string, unknown>
 const PREFIX = STORAGE_KEYS.browsePrefix
 const memory = new Map<string, BrowseState>()
+const RESOURCE_TYPE_SET = new Set<string>(practiceResourceTypes)
 
 function text(value: unknown) {
   return typeof value === 'string' ? value : ''
+}
+
+function parseResourceType(value: unknown): PracticeResourceType {
+  const candidate = text(value)
+  return RESOURCE_TYPE_SET.has(candidate) ? (candidate as PracticeResourceType) : 'baseline'
 }
 
 export function parseCollectionFilters(
@@ -51,7 +64,10 @@ export function parseCollectionFilters(
 
 export function parseHomeSelection(query: Query, fallback?: Partial<HomeSelection>): HomeSelection {
   const subjectCode = text(query.subjectCode ?? fallback?.subjectCode)
-  return { subjectCode: /^[A-Z]{2}-[0-9]{5,8}(?:-test)?$/.test(subjectCode) ? subjectCode : '' }
+  return {
+    subjectCode: /^(?:[A-Z]{2}-)?[0-9]{5,8}(?:-test)?$/.test(subjectCode) ? subjectCode : '',
+    resourceType: parseResourceType(query.resourceType ?? fallback?.resourceType),
+  }
 }
 
 function normalizeState(value: unknown): BrowseState {
