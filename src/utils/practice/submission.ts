@@ -1,7 +1,9 @@
 import type {
+  PracticeAnswerRecord,
   PracticePendingSubmission,
   PracticeRecord,
   PracticeSubmission,
+  Question,
   SubmitPracticePaperBody,
 } from '@/types'
 
@@ -25,6 +27,25 @@ function createSubmissionId() {
 export function computeDurationSeconds(startedAt: number, now = Date.now()) {
   if (!Number.isFinite(startedAt) || !Number.isFinite(now)) return 0
   return Math.min(MAX_DURATION_SECONDS, Math.max(0, Math.round((now - startedAt) / 1000)))
+}
+
+/** 交卷请求只携带当前题集的作答值，不携带页面展示文本。 */
+export function toSubmissionAnswers(
+  records: Record<string, PracticeAnswerRecord>,
+  questions: Pick<Question, 'id' | 'type'>[],
+): Record<string, string | string[]> {
+  const byId = new Map(questions.map((question) => [question.id, question]))
+  return Object.fromEntries(
+    Object.values(records).flatMap((record) => {
+      const type = byId.get(record.questionId)?.type
+      if (!type) return []
+      let answer: string | string[]
+      if (type === 'multiple') answer = record.values
+      else if (type === 'single' || type === 'judge') answer = record.values[0] ?? ''
+      else answer = record.text
+      return [[record.questionId, answer]]
+    }),
+  )
 }
 
 /** 同版本复用报告；失败重试使用原 ID 和快照，不读取正在编辑的输入。 */

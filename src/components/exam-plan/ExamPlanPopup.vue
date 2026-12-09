@@ -14,6 +14,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { useExamPlanStore } from '@/stores/exam-plan'
 import type { OptionItem, SubjectOptionItem } from '@/types'
+import { createSessionGuard } from '@/utils/session-guard'
 import { showSuccessToast } from '@/utils/toast'
 
 const model = defineModel<boolean>({ default: false })
@@ -33,10 +34,10 @@ const subjectOptionsError = ref(false)
 const saving = ref(false)
 /** 专业选项缓存键:省份+学历任一变化都重新拉取 */
 let loadedMajorOptionsKey = ''
-let majorSequence = 0
-let loadSequence = 0
-let subjectSequence = 0
-let saveSequence = 0
+const draftGuard = createSessionGuard(() => auth.session?.token)
+const majorGuard = createSessionGuard(() => auth.session?.token)
+const subjectGuard = createSessionGuard(() => auth.session?.token)
+const saveGuard = createSessionGuard(() => auth.session?.token)
 
 /** 省份选项静态,OptionSheet 直接消费 */
 const PROVINCE_FIELD_OPTIONS = openedProvinceOptions.map((province) => ({
@@ -66,11 +67,12 @@ const canSave = computed(
     !subjectOptionsError.value,
 )
 
-async function loadMajorOptions(sequence: number, token: string | undefined) {
-  const version = ++majorSequence
+async function loadMajorOptions(isDraftCurrent: () => boolean) {
+  const request = majorGuard.start()
   const provinceCode = draftProvinceCode.value
   const level = draftLevel.value
   const optionsKey = `${provinceCode}|${level}`
+  const isCurrent = () => isDraftCurrent() && request.isCurrent() && model.value
   majorOptionsError.value = false
   if (!provinceCode) {
     majorOptions.value = []
@@ -87,28 +89,16 @@ async function loadMajorOptions(sequence: number, token: string | undefined) {
   loadedMajorOptionsKey = ''
   try {
     const options = await fetchMajorOptions({ provinceCode, level })
-    if (
-      sequence !== loadSequence ||
-      version !== majorSequence ||
-      token !== auth.session?.token ||
-      !model.value
-    ) {
-      return
-    }
+    if (!isCurrent()) return
     majorOptions.value = options
     loadedMajorOptionsKey = optionsKey
   } catch {
-    if (
-      sequence === loadSequence &&
-      version === majorSequence &&
-      token === auth.session?.token &&
-      model.value
-    ) {
+    if (isCurrent()) {
       majorOptions.value = []
       majorOptionsError.value = true
     }
   } finally {
-    if (version === majorSequence) majorOptionsLoading.value = false
+    if (request.isCurrent()) majorOptionsLoading.value = false
   }
 }
 
@@ -118,11 +108,9 @@ function isWrittenSubject(subject: Pick<SubjectOptionItem, 'examType'>) {
 
 async function loadSubjectOptions(majorCode: string) {
   // 清空选择也必须使上一专业的请求失效。
-  const sequence = ++subjectSequence
-  const token = auth.session?.token
+  const request = subjectGuard.start()
   const provinceCode = draftProvinceCode.value
-  const isCurrent = () =>
-    sequence === subjectSequence && token === auth.session?.token && model.value
+  const isCurrent = () => request.isCurrent() && model.value
   subjectOptions.value = []
   subjectOptionsError.value = false
   subjectOptionsLoading.value = Boolean(majorCode && provinceCode)
@@ -149,10 +137,10 @@ async function loadSubjectOptions(majorCode: string) {
 }
 
 async function loadDraft() {
-  const sequence = ++loadSequence
-  const token = auth.session?.token
-  const isCurrent = () => sequence === loadSequence && token === auth.session?.token && model.value
-  ++subjectSequence
+  draftGuard.reset()
+  subjectGuard.reset()
+  const request = draftGuard.start()
+  const isCurrent = () => request.isCurrent() && model.value
   loading.value = true
   majorOptionsError.value = false
   subjectOptionsError.value = false
@@ -169,7 +157,7 @@ async function loadDraft() {
     draftProvinceCode.value =
       openedProvinceOptions.find((province) => province.code === plan?.provinceCode)?.code ?? ''
     draftLevel.value = plan?.major.level ?? '本科'
-    await loadMajorOptions(sequence, token)
+    await loadMajorOptions(request.isCurrent)
     if (!isCurrent() || majorOptionsError.value) return
     draftMajorCode.value =
       plan && majorOptions.value.some((option) => option.code === plan.majorCode)
@@ -190,7 +178,7 @@ async function selectProvince(code: string) {
   majorOptions.value = []
   loadedMajorOptionsKey = ''
   majorOptionsError.value = false
-  await Promise.all([loadSubjectOptions(''), loadMajorOptions(loadSequence, auth.session?.token)])
+  await Promise.all([loadSubjectOptions(''), loadMajorOptions(draftGuard.captureWrite())])
 }
 
 /** 切换学历会更换专业候选,等价于换省:清空已选专业与科目后重拉 */
@@ -202,7 +190,7 @@ async function selectLevel(level: DomainValue<'level'>) {
   majorOptions.value = []
   loadedMajorOptionsKey = ''
   majorOptionsError.value = false
-  await Promise.all([loadSubjectOptions(''), loadMajorOptions(loadSequence, auth.session?.token)])
+  await Promise.all([loadSubjectOptions(''), loadMajorOptions(draftGuard.captureWrite())])
 }
 
 async function selectMajor(majorCode: string) {
@@ -222,14 +210,9 @@ function toggleSubject(subject: SubjectOptionItem) {
 
 async function saveExamPlan() {
   if (!canSave.value || !draftProvinceCode.value) return
-  const sequence = ++saveSequence
-  const opening = loadSequence
-  const token = auth.session?.token
-  const isCurrent = () =>
-    sequence === saveSequence &&
-    opening === loadSequence &&
-    token === auth.session?.token &&
-    model.value
+  const request = saveGuard.start()
+  const isDraftCurrent = draftGuard.captureWrite()
+  const isCurrent = () => request.isCurrent() && isDraftCurrent() && model.value
   const writtenCodes = new Set(
     subjectOptions.value.filter(isWrittenSubject).map((subject) => subject.code),
   )
@@ -246,15 +229,15 @@ async function saveExamPlan() {
   } catch {
     // 请求层提示失败，保留草稿以便重试。
   } finally {
-    if (sequence === saveSequence && token === auth.session?.token) saving.value = false
+    if (request.isCurrent()) saving.value = false
   }
 }
 
 function invalidateRequests() {
-  ++majorSequence
-  ++loadSequence
-  ++subjectSequence
-  ++saveSequence
+  draftGuard.reset()
+  majorGuard.reset()
+  subjectGuard.reset()
+  saveGuard.reset()
   loading.value = false
   subjectOptionsLoading.value = false
   majorOptionsLoading.value = false

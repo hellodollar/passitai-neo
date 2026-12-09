@@ -4,19 +4,16 @@ export type QuestionType = DomainValue<'questionType'>
 export type QuestionOptionKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F'
 export type QuestionOptions = Partial<Record<QuestionOptionKey, string>>
 
-/** 题集详情与练习页共用的题目字段。 */
-export type QuestionContent = {
+/** 全站统一的题目模型（与后端题集/收藏/错题接口字段 1:1 对齐）。 */
+export type Question = {
   id: string
+  subjectCode: string
   title: string
-  questionType: QuestionType
+  type: QuestionType
   knowledgePoints?: string[]
   options: QuestionOptions
   correctAnswer: string
   aiAnswer?: string | null
   aiMemoAnswer?: string | null
   explanation: string | null
-}
-
-export type QuestionListItem = QuestionContent & {
-  subjectCode: string
 }

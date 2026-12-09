@@ -7,7 +7,7 @@ export const domainValues = {
   level: ['本科', '专科'],
   examType: ['written', 'practical'],
   examStatus: ['open', 'closed'],
-  questionType: ['single', 'multiple', 'judge', 'nounExplain', 'shortAnswer', 'essay'],
+  questionType: ['single', 'multiple', 'judge', 'nounExplain', 'shortAnswer', 'essay', 'unsupported'],
   paperType: ['pointCoverage', 'highFrequency', 'errorTarget', 'realSource'],
   paperSourceType: ['system', 'ai'],
 } as const
@@ -19,6 +19,7 @@ export const questionTypeLabels = {
   nounExplain: '名词解释',
   shortAnswer: '简答题',
   essay: '论述题',
+  unsupported: '待支持题型',
 } as const satisfies Record<(typeof domainValues.questionType)[number], string>
 
 export type DomainValue<K extends keyof typeof domainValues> = (typeof domainValues)[K][number]
@@ -78,3 +79,20 @@ export const openedProvinceOptions = [
 ] as const
 
 export type OpenedProvinceCode = (typeof openedProvinceOptions)[number]['code']
+
+export const openedMajorOptions = [
+  { code: '050101', name: '汉语言文学', level: '本科' },
+  { code: '120201K', name: '工商管理', level: '本科' },
+  { code: '120402', name: '行政管理', level: '本科' },
+  { code: '120203K', name: '会计学', level: '本科' },
+  { code: '120206', name: '人力资源管理', level: '本科' },
+  { code: '040106', name: '学前教育', level: '本科' },
+  { code: '030101K', name: '法学', level: '本科' },
+  { code: '530601', name: '工商企业管理', level: '专科' },
+  { code: '590206', name: '行政管理', level: '专科' },
+  { code: '590202', name: '人力资源管理', level: '专科' },
+  { code: '530605', name: '市场营销', level: '专科' },
+  { code: '510201', name: '计算机应用技术', level: '专科' },
+] as const
+
+export type OpenedMajorCode = (typeof openedMajorOptions)[number]['code']

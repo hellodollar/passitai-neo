@@ -3,7 +3,6 @@ import type { LucideIcon } from '@lucide/vue'
 import {
   AlertTriangle,
   ChevronLeft,
-  ChevronRight,
   Clock,
   Gauge,
   History,
@@ -24,9 +23,10 @@ import {
   generateAiEnhancePaper,
 } from '@/api/subject-profile'
 import BasePopup from '@/components/common/BasePopup.vue'
+import SubjectEvaluationHistory from '@/components/subject-profile/SubjectEvaluationHistory.vue'
+import SubjectStatsStrip from '@/components/subject-profile/SubjectStatsStrip.vue'
 import {
   PRACTICE_RESOURCE_META,
-  SUBJECT_PRACTICE_STATS,
   TRAINING_ABILITY_SLOT_ORDER,
   TRAINING_MASTERY_BADGE_CLASSES,
 } from '@/constants/practice'
@@ -45,7 +45,8 @@ import type {
   UserSubjectProfile,
 } from '@/types'
 import { formatShanghaiDateTime } from '@/utils/date'
-import { formatProfileScore } from '@/utils/practice/home-stats'
+import { formatProfileScore } from '@/utils/home-stats'
+import { createSessionGuard } from '@/utils/session-guard'
 import { showErrorToast, showSuccessToast } from '@/utils/toast'
 
 const props = withDefaults(
@@ -80,18 +81,13 @@ const auth = useAuthStore()
 
 const activeTab = ref<'detail' | 'history'>('detail')
 const activeEvaluation = ref<UserSubjectEvaluation | null>(null)
-const historyItems = ref<UserSubjectEvaluation[]>([])
-const historyTotal = ref(0)
-const historyPage = ref(0)
-const historyLoading = ref(false)
-const historyError = ref(false)
+const loadingLatest = ref(false)
+const latestError = ref(false)
 const evaluating = ref(false)
 const generatingIndex = ref<number | null>(null)
 
-let sessionSequence = 0
-let historyController: AbortController | null = null
-
-const HISTORY_LIMIT = 10
+const latestGuard = createSessionGuard(() => auth.session?.token)
+const actionGuard = createSessionGuard(() => auth.session?.token)
 
 const canClose = computed(() => !evaluating.value && generatingIndex.value === null)
 
@@ -100,8 +96,6 @@ const headerTitle = computed(() => {
   return props.subjectName || '学习诊断'
 })
 
-const hasMoreHistory = computed(() => historyItems.value.length < historyTotal.value)
-
 const sortedRecommendations = computed(() => {
   const list = activeEvaluation.value?.recommendations ?? []
   return [...list].sort((a, b) => a.priority - b.priority)
@@ -109,24 +103,11 @@ const sortedRecommendations = computed(() => {
 
 const evidence = computed(() => activeEvaluation.value?.evidenceSnapshot)
 
-const summaryStats = computed(() => {
-  const values = {
-    todayAnswered: props.todayAnswered,
-    unresolvedMistakes:
-      props.profile?.unresolvedMistakes ?? evidence.value?.unresolvedMistakes ?? null,
-    weeklyAnswered: props.weeklyAnswered,
-    improvementCount: activeEvaluation.value?.diagnosis.gaps.length ?? null,
-  }
-  return SUBJECT_PRACTICE_STATS.map((stat) => {
-    const raw = values[stat.key]
-    return {
-      ...stat,
-      raw,
-      isEmpty: raw === null,
-      value: raw === null ? '—' : String(raw),
-    }
-  })
-})
+const unresolvedMistakesCount = computed(
+  () => props.profile?.unresolvedMistakes ?? evidence.value?.unresolvedMistakes ?? null,
+)
+
+const improvementCount = computed(() => activeEvaluation.value?.diagnosis.gaps.length ?? null)
 
 const memoryNeedsReview = computed(() => {
   const retention = evidence.value?.memoryRetention
@@ -212,105 +193,51 @@ function formatRecommendationSubtitle(rec: UserSubjectEvaluationRecommendation) 
   return parts.join(' · ')
 }
 
-function scoreDelta(index: number) {
-  const current = historyItems.value[index]
-  const previous = historyItems.value[index + 1]
-  if (!current || !previous) return null
-  const delta = Math.round((current.estimatedScore - previous.estimatedScore) * 10) / 10
-  return delta === 0 ? null : delta
-}
-
 function cancelPendingRequests() {
-  sessionSequence++
-  historyController?.abort()
-  historyController = null
-  historyLoading.value = false
+  latestGuard.reset()
+  actionGuard.reset()
+  loadingLatest.value = false
   evaluating.value = false
   generatingIndex.value = null
 }
 
-async function loadHistory(page = 1) {
+async function loadLatestEvaluation() {
   if (!props.subjectCode || !auth.session?.token) return
-  if (historyLoading.value && page > 1) return
-
-  historyController?.abort()
-  const controller = new AbortController()
-  historyController = controller
-  const sequence = sessionSequence
-  const token = auth.session.token
   const code = props.subjectCode
-
-  historyLoading.value = true
-  historyError.value = false
+  const { signal, isCurrent } = latestGuard.start()
+  loadingLatest.value = true
+  latestError.value = false
   try {
-    const res = await fetchSubjectEvaluations(
-      code,
-      { page, limit: HISTORY_LIMIT },
-      controller.signal,
-    )
-    if (
-      controller.signal.aborted ||
-      sequence !== sessionSequence ||
-      token !== auth.session?.token ||
-      code !== props.subjectCode
-    ) {
-      return
+    const res = await fetchSubjectEvaluations(code, { page: 1, limit: 1 }, signal)
+    if (!isCurrent() || code !== props.subjectCode) return
+    if (!activeEvaluation.value && res.items[0]) {
+      activeEvaluation.value = res.items[0]
     }
-    if (page === 1) {
-      historyItems.value = res.items
-      if (!activeEvaluation.value && res.items[0]) {
-        activeEvaluation.value = res.items[0]
-      }
-    } else {
-      const seen = new Set(historyItems.value.map((item) => item.id))
-      historyItems.value = [
-        ...historyItems.value,
-        ...res.items.filter((item) => !seen.has(item.id)),
-      ]
-    }
-    historyTotal.value = res.total
-    historyPage.value = page
   } catch {
-    if (!controller.signal.aborted && sequence === sessionSequence) {
-      historyError.value = true
-    }
+    if (isCurrent()) latestError.value = true
   } finally {
-    if (historyController === controller) historyController = null
-    if (!controller.signal.aborted && sequence === sessionSequence) {
-      historyLoading.value = false
-    }
+    if (isCurrent()) loadingLatest.value = false
   }
 }
 
 async function runManualEvaluation() {
   if (!props.subjectCode || !auth.session?.token || evaluating.value) return
-  const sequence = sessionSequence
-  const token = auth.session.token
   const code = props.subjectCode
+  const isCurrent = actionGuard.captureWrite()
 
   evaluating.value = true
   try {
     const evaluation = await evaluateSubject(code, { triggerType: 'manual' })
-    if (
-      sequence !== sessionSequence ||
-      token !== auth.session?.token ||
-      code !== props.subjectCode
-    ) {
-      return
-    }
+    if (!isCurrent() || code !== props.subjectCode) return
     activeEvaluation.value = evaluation
     activeTab.value = 'detail'
-    historyItems.value = [
-      evaluation,
-      ...historyItems.value.filter((item) => item.id !== evaluation.id),
-    ]
-    historyTotal.value = Math.max(historyTotal.value + 1, historyItems.value.length)
+    latestError.value = false
     emit('evaluated', evaluation)
     showSuccessToast('已更新评分')
   } catch {
     // 错误提示由请求层统一展示
   } finally {
-    if (sequence === sessionSequence) evaluating.value = false
+    if (isCurrent()) evaluating.value = false
   }
 }
 
@@ -327,9 +254,8 @@ async function handleRecommendation(rec: UserSubjectEvaluationRecommendation, in
   }
   if (rec.actionType === 'aiGenerate') {
     if (generatingIndex.value !== null || !props.subjectCode || !auth.session?.token) return
-    const sequence = sessionSequence
-    const token = auth.session.token
     const code = props.subjectCode
+    const isCurrent = actionGuard.captureWrite()
     generatingIndex.value = index
     try {
       const paper = await generateAiEnhancePaper(code, {
@@ -337,23 +263,17 @@ async function handleRecommendation(rec: UserSubjectEvaluationRecommendation, in
         pointKeys: rec.pointKeys?.length ? rec.pointKeys.slice(0, 10) : undefined,
         questionTypes: rec.questionTypes?.length ? rec.questionTypes.slice(0, 6) : undefined,
       })
-      if (
-        sequence !== sessionSequence ||
-        token !== auth.session?.token ||
-        code !== props.subjectCode
-      ) {
-        return
-      }
+      if (!isCurrent() || code !== props.subjectCode) return
       showSuccessToast(`已生成「${paper.name}」`)
       emit('ai-generated', paper)
       model.value = false
       emit('open-paper', paper.id)
     } catch (error) {
-      if (sequence === sessionSequence && error instanceof Error && !error.message) {
+      if (isCurrent() && error instanceof Error && !error.message) {
         showErrorToast('生成练习失败')
       }
     } finally {
-      if (sequence === sessionSequence) generatingIndex.value = null
+      if (isCurrent()) generatingIndex.value = null
     }
   }
 }
@@ -363,6 +283,11 @@ function selectHistoryItem(item: UserSubjectEvaluation) {
   activeTab.value = 'detail'
 }
 
+function openMistakesFromStats() {
+  model.value = false
+  emit('open-mistakes')
+}
+
 watch(
   [model, () => props.subjectCode, () => props.initialEvaluation],
   ([open]) => {
@@ -370,20 +295,17 @@ watch(
     if (!open) return
     activeTab.value = props.initialTab
     activeEvaluation.value = props.initialEvaluation ?? null
-    historyItems.value = props.initialEvaluation ? [props.initialEvaluation] : []
-    historyTotal.value = historyItems.value.length
-    historyPage.value = 0
-    historyError.value = false
-    if (props.initialTab === 'history' || !props.initialEvaluation) {
-      void loadHistory(1)
+    latestError.value = false
+    if (props.initialTab === 'detail' && !props.initialEvaluation) {
+      void loadLatestEvaluation()
     }
   },
   { immediate: true },
 )
 
 watch(activeTab, (tab) => {
-  if (model.value && tab === 'history' && historyPage.value === 0 && !historyLoading.value) {
-    void loadHistory(1)
+  if (model.value && tab === 'detail' && !activeEvaluation.value && !loadingLatest.value) {
+    void loadLatestEvaluation()
   }
 })
 
@@ -393,9 +315,6 @@ watch(
     model.value = false
     cancelPendingRequests()
     activeEvaluation.value = null
-    historyItems.value = []
-    historyTotal.value = 0
-    historyPage.value = 0
   },
 )
 
@@ -462,7 +381,7 @@ onBeforeUnmount(cancelPendingRequests)
         <!-- 诊断详情 -->
         <template v-if="activeTab === 'detail'">
           <div
-            v-if="historyLoading && !activeEvaluation"
+            v-if="loadingLatest && !activeEvaluation"
             class="space-y-3"
             role="status"
             aria-label="正在加载评估诊断…"
@@ -509,7 +428,7 @@ onBeforeUnmount(cancelPendingRequests)
           </div>
 
           <div
-            v-else-if="historyError && !activeEvaluation"
+            v-else-if="latestError && !activeEvaluation"
             class="flex min-h-56 flex-col items-center justify-center gap-2.5 px-6 text-center"
             role="alert"
           >
@@ -523,7 +442,7 @@ onBeforeUnmount(cancelPendingRequests)
             <button
               type="button"
               class="mt-1 h-8 rounded-lg bg-error/10 px-3.5 text-xs font-medium text-error transition-all duration-150 active:scale-[0.97] active:bg-error/15 dark:bg-error/15"
-              @click="loadHistory(1)"
+              @click="loadLatestEvaluation"
             >
               重试
             </button>
@@ -577,56 +496,13 @@ onBeforeUnmount(cancelPendingRequests)
                 </div>
               </div>
 
-              <div
-                class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] text-center dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
-              >
-                <template v-for="stat in summaryStats" :key="stat.key">
-                  <button
-                    v-if="stat.key === 'unresolvedMistakes' && stat.raw && stat.raw > 0"
-                    type="button"
-                    class="flex min-w-0 flex-col items-center justify-center px-1 py-3 transition-colors active:bg-base-200/60 dark:active:bg-base-300/45"
-                    aria-label="查看待纠错题目"
-                    @click="
-                      () => {
-                        model = false
-                        emit('open-mistakes')
-                      }
-                    "
-                  >
-                    <span class="text-base font-semibold leading-none tabular-nums text-primary">
-                      {{ stat.value }}
-                    </span>
-                    <span
-                      class="mt-1.5 inline-flex max-w-full items-center gap-0.5 text-[11px] font-medium leading-none text-base-content/55"
-                    >
-                      <span class="truncate">{{ stat.label }}</span>
-                      <ChevronRight
-                        :size="11"
-                        class="shrink-0 text-primary/70"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </button>
-                  <div v-else class="flex min-w-0 flex-col items-center justify-center px-1 py-3">
-                    <span
-                      class="leading-none"
-                      :class="
-                        stat.isEmpty
-                          ? 'text-sm font-medium text-base-content/30'
-                          : 'text-base font-semibold tabular-nums text-base-content'
-                      "
-                      :aria-label="stat.isEmpty ? '暂无数据' : undefined"
-                    >
-                      {{ stat.value }}
-                    </span>
-                    <span
-                      class="mt-1.5 max-w-full truncate text-[11px] font-medium leading-none text-base-content/55"
-                    >
-                      {{ stat.label }}
-                    </span>
-                  </div>
-                </template>
-              </div>
+              <SubjectStatsStrip
+                :today-answered="todayAnswered"
+                :weekly-answered="weeklyAnswered"
+                :unresolved-mistakes="unresolvedMistakesCount"
+                :improvement-count="improvementCount"
+                @open-mistakes="openMistakesFromStats"
+              />
 
               <div
                 v-if="memoryNeedsReview || evidence?.subjectivePassCapped"
@@ -933,122 +809,12 @@ onBeforeUnmount(cancelPendingRequests)
         </template>
 
         <!-- 历史记录 -->
-        <template v-else>
-          <div
-            v-if="historyLoading && historyItems.length === 0"
-            class="divide-y divide-base-content/[0.06] overflow-hidden rounded-2xl bg-base-100 dark:divide-base-content/[0.08] dark:bg-base-200"
-            role="status"
-            aria-label="正在加载评估记录…"
-          >
-            <div
-              v-for="i in 4"
-              :key="i"
-              class="flex items-center justify-between gap-3 px-4 py-3.5"
-            >
-              <div class="min-w-0 flex-1 space-y-2">
-                <div class="flex items-center gap-2">
-                  <div class="skeleton h-4 w-16 rounded-md"></div>
-                  <div class="skeleton h-4 w-10 rounded-full"></div>
-                </div>
-                <div class="skeleton h-3 w-24 rounded-md"></div>
-              </div>
-              <div class="skeleton size-4 shrink-0 rounded"></div>
-            </div>
-          </div>
-
-          <div
-            v-else-if="historyError && historyItems.length === 0"
-            class="flex min-h-56 flex-col items-center justify-center gap-2.5 px-6 text-center"
-            role="alert"
-          >
-            <span
-              class="flex size-12 items-center justify-center rounded-2xl bg-error/10 text-error dark:bg-error/15"
-              aria-hidden="true"
-            >
-              <AlertTriangle :size="24" />
-            </span>
-            <p class="mt-0.5 text-sm font-medium text-base-content">评估记录加载失败</p>
-            <button
-              type="button"
-              class="mt-1 h-8 rounded-lg bg-error/10 px-3.5 text-xs font-medium text-error transition-all duration-150 active:scale-[0.97] active:bg-error/15 dark:bg-error/15"
-              @click="loadHistory(1)"
-            >
-              重试
-            </button>
-          </div>
-
-          <div
-            v-else-if="historyItems.length === 0"
-            class="flex min-h-56 flex-col items-center justify-center px-6 text-center"
-          >
-            <span
-              class="flex size-12 items-center justify-center rounded-2xl bg-base-100 text-base-content/55 dark:bg-base-200"
-              aria-hidden="true"
-            >
-              <History :size="24" />
-            </span>
-            <p class="mt-3 text-sm font-medium text-base-content">暂无评估记录</p>
-            <p class="mt-1 text-xs leading-relaxed text-base-content/55">
-              每次评估结果都会自动保存在这里
-            </p>
-          </div>
-
-          <div v-else class="space-y-3">
-            <div
-              class="divide-y divide-base-content/[0.06] overflow-hidden rounded-2xl bg-base-100 dark:divide-base-content/[0.08] dark:bg-base-200"
-            >
-              <button
-                v-for="(item, index) in historyItems"
-                :key="item.id"
-                type="button"
-                class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors active:bg-base-200/60 dark:active:bg-base-300/50"
-                :class="
-                  activeEvaluation?.id === item.id ? 'bg-primary/[0.06] dark:bg-primary/10' : ''
-                "
-                @click="selectHistoryItem(item)"
-              >
-                <div class="min-w-0 flex-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-base font-semibold tabular-nums text-base-content">
-                      {{ formatProfileScore(item.estimatedScore) }} 分
-                    </span>
-                    <span
-                      v-if="scoreDelta(index) !== null"
-                      class="rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums"
-                      :class="
-                        scoreDelta(index)! > 0
-                          ? 'bg-success/10 text-success'
-                          : 'bg-base-200/80 text-base-content/55 dark:bg-base-300/50'
-                      "
-                    >
-                      {{ scoreDelta(index)! > 0 ? `+${scoreDelta(index)}` : scoreDelta(index) }}
-                    </span>
-                  </div>
-                  <p class="mt-1 text-xs tabular-nums text-base-content/55">
-                    {{ formatShanghaiDateTime(item.createdAt) }}
-                  </p>
-                </div>
-                <ChevronRight :size="15" class="shrink-0 text-base-content/30" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div v-if="hasMoreHistory" class="text-center">
-              <button
-                type="button"
-                class="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-base-100 px-4 text-xs font-medium text-base-content/70 transition-all duration-150 active:scale-[0.97] active:bg-base-200 disabled:opacity-50 dark:bg-base-200"
-                :disabled="historyLoading"
-                @click="loadHistory(historyPage + 1)"
-              >
-                <span
-                  v-if="historyLoading"
-                  class="loading loading-spinner loading-xs"
-                  aria-hidden="true"
-                ></span>
-                {{ historyLoading ? '加载中…' : '加载更多' }}
-              </button>
-            </div>
-          </div>
-        </template>
+        <SubjectEvaluationHistory
+          v-else
+          :subject-code="subjectCode"
+          :active-id="activeEvaluation?.id"
+          @select="selectHistoryItem"
+        />
       </div>
     </template>
 

@@ -33,6 +33,7 @@ import type {
   UserSubjectProfile,
   UserSubjectProfilePaperProgress,
 } from '@/types'
+import { createSessionGuard } from '@/utils/session-guard'
 import { showSuccessToast } from '@/utils/toast'
 
 const props = withDefaults(
@@ -71,7 +72,7 @@ const generating = ref(false)
 const deleteTarget = ref<Paper | null>(null)
 const deleting = ref(false)
 
-let mutationSequence = 0
+const mutationGuard = createSessionGuard(() => auth.session?.token)
 
 const baselinePaperIcons: Record<Paper['type'], LucideIcon> = {
   pointCoverage: PRACTICE_RESOURCE_META.baseline.icon,
@@ -143,19 +144,12 @@ const paperListItems = computed(() =>
 
 async function handleGenerateAiPaper() {
   if (!props.subjectCode || !auth.session?.token || generating.value) return
-  const sequence = ++mutationSequence
-  const token = auth.session.token
+  const { isCurrent } = mutationGuard.start()
   const code = props.subjectCode
   generating.value = true
   try {
     const paper = await generateAiEnhancePaper(code, { enhanceType: selectedEnhanceType.value })
-    if (
-      sequence !== mutationSequence ||
-      token !== auth.session?.token ||
-      code !== props.subjectCode
-    ) {
-      return
-    }
+    if (!isCurrent() || code !== props.subjectCode) return
     generatePopupOpen.value = false
     selectedType.value = 'aiEnhance'
     reloadTick.value++
@@ -165,26 +159,19 @@ async function handleGenerateAiPaper() {
   } catch {
     // 错误提示由请求层统一展示
   } finally {
-    if (sequence === mutationSequence) generating.value = false
+    if (isCurrent()) generating.value = false
   }
 }
 
 async function confirmDeleteAiPaper() {
   const target = deleteTarget.value
   if (!target || !props.subjectCode || !auth.session?.token || deleting.value) return
-  const sequence = ++mutationSequence
-  const token = auth.session.token
+  const { isCurrent } = mutationGuard.start()
   const code = props.subjectCode
   deleting.value = true
   try {
     await deleteAiEnhancePaper(code, target.id)
-    if (
-      sequence !== mutationSequence ||
-      token !== auth.session?.token ||
-      code !== props.subjectCode
-    ) {
-      return
-    }
+    if (!isCurrent() || code !== props.subjectCode) return
     deleteTarget.value = null
     reloadTick.value++
     emit('resources-changed')
@@ -192,7 +179,7 @@ async function confirmDeleteAiPaper() {
   } catch {
     // 错误提示由请求层统一展示
   } finally {
-    if (sequence === mutationSequence) deleting.value = false
+    if (isCurrent()) deleting.value = false
   }
 }
 
@@ -242,16 +229,14 @@ watch(
 )
 
 watch([() => props.subjectCode, () => auth.session?.token], () => {
-  mutationSequence++
+  mutationGuard.reset()
   generating.value = false
   deleting.value = false
   generatePopupOpen.value = false
   deleteTarget.value = null
 })
 
-onBeforeUnmount(() => {
-  mutationSequence++
-})
+onBeforeUnmount(mutationGuard.reset)
 </script>
 
 <template>

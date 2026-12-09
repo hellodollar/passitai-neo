@@ -5,8 +5,8 @@ import { computed, ref, watch } from 'vue'
 import { fetchPracticeRecords } from '@/api/practice'
 import { fetchSubjectProfile } from '@/api/subject-profile'
 import SubjectEvaluationPopup from '@/components/subject-profile/SubjectEvaluationPopup.vue'
+import SubjectStatsStrip from '@/components/subject-profile/SubjectStatsStrip.vue'
 import { useLocalPracticeRecords } from '@/composables/useLocalPracticeRecords'
-import { SUBJECT_PRACTICE_STATS } from '@/constants/practice'
 import { useAuthStore } from '@/stores/auth'
 import type {
   GeneratedAiEnhancePaper,
@@ -16,7 +16,7 @@ import type {
   UserSubjectProfile,
 } from '@/types'
 import { diffShanghaiCalendarDays } from '@/utils/date'
-import { formatProfileScore, summarizeRecentPracticeVolume } from '@/utils/practice/home-stats'
+import { formatProfileScore, summarizeRecentPracticeVolume } from '@/utils/home-stats'
 
 const props = withDefaults(
   defineProps<{
@@ -54,24 +54,6 @@ const popupInitialEvaluation = ref<UserSubjectEvaluation | null>(null)
 
 const MAX_RECORDS_PAGES = 5
 const RECORDS_PAGE_LIMIT = 50
-
-const summaryStats = computed(() => {
-  const values = {
-    todayAnswered: recentVolume.value?.todayAnswered ?? null,
-    unresolvedMistakes: profile.value?.unresolvedMistakes ?? null,
-    weeklyAnswered: recentVolume.value?.weeklyAnswered ?? null,
-    improvementCount: profile.value?.latestEvaluation?.gapCount ?? null,
-  }
-  return SUBJECT_PRACTICE_STATS.map((stat) => {
-    const raw = values[stat.key]
-    return {
-      ...stat,
-      raw,
-      isEmpty: raw === null,
-      value: raw === null ? '—' : String(raw),
-    }
-  })
-})
 
 /** 首屏一键开练：优先续练当前科目最近未答完的题集，其次最近作答题集，否则打开首个可用题集。 */
 const quickStartTarget = computed(() => {
@@ -305,48 +287,13 @@ watch(
         </div>
       </div>
 
-      <!-- 4 列通栏指标带：去嵌套灰块，弱分割线留白呈现 -->
-      <div
-        class="grid grid-cols-4 divide-x divide-base-content/[0.06] border-t border-base-content/[0.06] text-center dark:divide-base-content/[0.08] dark:border-base-content/[0.08]"
-      >
-        <template v-for="stat in summaryStats" :key="stat.key">
-          <button
-            v-if="stat.key === 'unresolvedMistakes' && stat.raw && stat.raw > 0"
-            type="button"
-            class="flex min-w-0 flex-col items-center justify-center px-1 py-3 transition-colors active:bg-base-200/60 dark:active:bg-base-300/45"
-            aria-label="查看待纠错题目"
-            @click="emit('open-mistakes')"
-          >
-            <span class="text-base font-semibold leading-none tabular-nums text-primary">
-              {{ stat.value }}
-            </span>
-            <span
-              class="mt-1.5 inline-flex max-w-full items-center gap-0.5 text-[11px] font-medium leading-none text-base-content/55"
-            >
-              <span class="truncate">{{ stat.label }}</span>
-              <ChevronRight :size="11" class="shrink-0 text-primary/70" aria-hidden="true" />
-            </span>
-          </button>
-          <div v-else class="flex min-w-0 flex-col items-center justify-center px-1 py-3">
-            <span
-              class="leading-none"
-              :class="
-                stat.isEmpty
-                  ? 'text-sm font-medium text-base-content/30'
-                  : 'text-base font-semibold tabular-nums text-base-content'
-              "
-              :aria-label="stat.isEmpty ? '暂无数据' : undefined"
-            >
-              {{ stat.value }}
-            </span>
-            <span
-              class="mt-1.5 max-w-full truncate text-[11px] font-medium leading-none text-base-content/55"
-            >
-              {{ stat.label }}
-            </span>
-          </div>
-        </template>
-      </div>
+      <SubjectStatsStrip
+        :today-answered="recentVolume?.todayAnswered ?? null"
+        :weekly-answered="recentVolume?.weeklyAnswered ?? null"
+        :unresolved-mistakes="profile.unresolvedMistakes ?? null"
+        :improvement-count="profile.latestEvaluation?.gapCount ?? null"
+        @open-mistakes="emit('open-mistakes')"
+      />
     </template>
 
     <SubjectEvaluationPopup

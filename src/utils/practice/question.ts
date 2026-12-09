@@ -1,10 +1,8 @@
-import type { SubjectiveReferenceAnswerMode } from '@/constants/practice'
 import type {
   PracticeAnswerRecord,
-  PracticePaperItem,
-  QuestionContent,
-  QuestionListItem,
+  Question,
   QuestionType,
+  SubjectiveReferenceAnswerMode,
 } from '@/types'
 
 export type NormalizedQuestionOption = {
@@ -24,28 +22,12 @@ export function formatQuestionText(text: string | null | undefined): string {
 
 /** 按展示模式获取主观题参考答案：参考答案优先展示 aiAnswer，缺失时回退 correctAnswer。 */
 export function getSubjectiveReferenceAnswer(
-  question: Pick<QuestionContent, 'correctAnswer' | 'aiAnswer' | 'aiMemoAnswer'> | null | undefined,
+  question: Pick<Question, 'correctAnswer' | 'aiAnswer' | 'aiMemoAnswer'> | null | undefined,
   mode: SubjectiveReferenceAnswerMode = 'standard',
 ): string {
   if (!question) return ''
   if (mode === 'memo') return formatQuestionText(question.aiMemoAnswer)
   return formatQuestionText(question.aiAnswer || question.correctAnswer)
-}
-
-/** 把 API 题目转换为练习页使用的题目视图模型。 */
-export function toQuestionListItem(item: PracticePaperItem, subjectCode: string): QuestionListItem {
-  return {
-    id: item.id,
-    subjectCode: item.subjectCode || subjectCode,
-    title: item.title,
-    questionType: item.type,
-    knowledgePoints: item.knowledgePoints,
-    options: item.options ?? {},
-    correctAnswer: item.correctAnswer,
-    aiAnswer: item.aiAnswer,
-    aiMemoAnswer: item.aiMemoAnswer,
-    explanation: item.explanation,
-  }
 }
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D', 'E', 'F'] as const
@@ -87,7 +69,7 @@ export function getPreviewOptions(
   return []
 }
 
-export function parseQuestionTitle(question: QuestionContent | undefined) {
+export function parseQuestionTitle(question: Pick<Question, 'title'> | undefined) {
   const title = formatQuestionText(question?.title)
   if (!title) return { title: '', options: [] as NormalizedQuestionOption[] }
   const lines = title.split('\n')
@@ -109,9 +91,11 @@ function normalizeOption(option: string, fallbackLabel: string): NormalizedQuest
   return formatted ? { label: fallbackLabel, text: formatted, value: fallbackLabel } : null
 }
 
-export function getQuestionOptions(question: QuestionContent | undefined) {
+export function getQuestionOptions(
+  question: Pick<Question, 'type' | 'title' | 'options'> | undefined,
+) {
   if (!question) return []
-  if (question.questionType === 'judge') {
+  if (question.type === 'judge') {
     return JUDGE_OPTIONS.map((option) => ({ ...option }))
   }
   const letterOptions = OPTION_KEYS.map((key) => {
@@ -140,11 +124,11 @@ export function isChoiceQuestionType(type: QuestionType | undefined): boolean {
 
 export function resolveOptionValues(
   rawValues: string | string[],
-  question: QuestionContent,
+  question: Pick<Question, 'type' | 'title' | 'options'>,
   options = getQuestionOptions(question),
 ) {
   const expectedValues = new Set(parseChoiceAnswerValues(rawValues))
-  if (question.questionType === 'judge') {
+  if (question.type === 'judge') {
     if (expectedValues.has('TRUE') || expectedValues.has('正确') || expectedValues.has('对')) {
       expectedValues.add('TRUE')
     }
@@ -152,7 +136,7 @@ export function resolveOptionValues(
       expectedValues.add('FALSE')
     }
   }
-  const availableOptions = options.length > 0 ? options : getPreviewOptions(question.questionType)
+  const availableOptions = options.length > 0 ? options : getPreviewOptions(question.type)
   return availableOptions
     .filter((option) =>
       [option.value, option.label, option.text].some((value) =>
@@ -164,30 +148,33 @@ export function resolveOptionValues(
 
 export function formatChoiceAnswerDisplay(
   values: string | string[],
-  question: QuestionContent,
+  question: Pick<Question, 'type' | 'title' | 'options'>,
   options = getQuestionOptions(question),
 ): string {
   const resolved = resolveOptionValues(values, question, options)
   if (resolved.length === 0) return ''
-  const availableOptions = options.length > 0 ? options : getPreviewOptions(question.questionType)
+  const availableOptions = options.length > 0 ? options : getPreviewOptions(question.type)
   return availableOptions
     .filter((option) => resolved.includes(option.value))
-    .map((option) => (question.questionType === 'judge' ? option.text : option.label))
+    .map((option) => (question.type === 'judge' ? option.text : option.label))
     .join('、')
 }
 
 export function getCorrectOptionValues(
-  question: QuestionContent | undefined,
+  question: Pick<Question, 'type' | 'title' | 'options' | 'correctAnswer'> | undefined,
   options = getQuestionOptions(question),
 ) {
   if (!question) return []
   return resolveOptionValues(question.correctAnswer ?? '', question, options)
 }
 
-export function isAnswerCorrect(record: PracticeAnswerRecord, question: QuestionContent) {
+export function isAnswerCorrect(
+  record: PracticeAnswerRecord,
+  question: Pick<Question, 'type' | 'title' | 'options' | 'correctAnswer'>,
+) {
   const reference = (question.correctAnswer ?? '').trim()
   if (!reference) return false
-  const isChoice = isChoiceQuestionType(question.questionType)
+  const isChoice = isChoiceQuestionType(question.type)
   const options = isChoice ? getQuestionOptions(question) : []
   const expectedValues = isChoice
     ? getCorrectOptionValues(question, options)

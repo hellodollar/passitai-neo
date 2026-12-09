@@ -9,6 +9,7 @@ import { compileScript, parse } from 'vue/compiler-sfc'
 import { loadSource } from './helpers/load-source.mjs'
 
 const { COLLECTION_SORT_OPTIONS } = await loadSource('constants/collection.ts')
+const { createSessionGuard } = await loadSource('utils/session-guard.ts')
 const { formatCollectedTimeText, parseCollectionFilters } =
   await loadSource('utils/browse/state.ts')
 let auth, route, calls, requests, app, pushes
@@ -40,6 +41,7 @@ const dependencies = {
     readBrowseState: () => ({}),
     writeBrowseState() {},
   },
+  '@/utils/session-guard': { createSessionGuard },
 }
 
 function fetchGroups(source, query) {

@@ -54,8 +54,8 @@ const context = {
   subjectCode: '15043',
 }
 const questions = [
-  { id: 'que_one', questionType: 'single', title: '', options: {} },
-  { id: 'que_two', questionType: 'single', title: '', options: {} },
+  { id: 'que_one', type: 'single', title: '', options: {} },
+  { id: 'que_two', type: 'single', title: '', options: {} },
 ]
 const fingerprints = { que_one: 'fp1', que_two: 'fp2' }
 const answer = {

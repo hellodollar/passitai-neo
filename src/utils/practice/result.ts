@@ -1,10 +1,10 @@
 import type {
   PaperDetail,
-  PaperQuestion,
   PracticeResultQuestionStatus,
   PracticeResultSection,
   PracticeSubmission,
   PracticeSubmissionResult,
+  Question,
   SubjectiveSelfGradeRating,
 } from '@/types'
 
@@ -26,7 +26,7 @@ const SELF_GRADE_MULTIPLIER: Record<SubjectiveSelfGradeRating, number> = {
 }
 
 function questionStatus(
-  item: PaperQuestion,
+  item: Question,
   userAnswer: string,
   subjectiveGraded: boolean,
   hasQuestionGrading: boolean,
@@ -35,10 +35,7 @@ function questionStatus(
   if (!isChoiceQuestionType(item.type) || !item.correctAnswer) {
     return subjectiveGraded || hasQuestionGrading ? 'graded' : 'pending'
   }
-  return isAnswerCorrect(
-    { questionId: item.id, text: userAnswer, values: [userAnswer] },
-    { ...item, questionType: item.type },
-  )
+  return isAnswerCorrect({ questionId: item.id, text: userAnswer, values: [userAnswer] }, item)
     ? 'correct'
     : 'wrong'
 }
@@ -65,28 +62,27 @@ export function buildSubmissionResult(
       const answer = submission.userAnswers[item.id]
       const userAnswer = Array.isArray(answer) ? answer.join('、') : (answer ?? '')
       const subjectiveGrading = submission.subjectiveGrading?.[item.id]
-      const question = { ...item, questionType: item.type }
       const isChoice = isChoiceQuestionType(item.type)
-      const availableOptions = isChoice ? getQuestionOptions(question) : []
+      const availableOptions = isChoice ? getQuestionOptions(item) : []
       const options =
         availableOptions.length === 0 && item.type === 'judge'
           ? getPreviewOptions(item.type)
           : availableOptions
-      const chosen = options.length ? resolveOptionValues(userAnswer, question, options) : []
-      const correct = options.length ? getCorrectOptionValues(question, options) : []
+      const chosen = options.length ? resolveOptionValues(userAnswer, item, options) : []
+      const correct = options.length ? getCorrectOptionValues(item, options) : []
       const displayUserAnswer =
         item.type === 'judge'
-          ? formatChoiceAnswerDisplay(userAnswer, question, options) || userAnswer
+          ? formatChoiceAnswerDisplay(userAnswer, item, options) || userAnswer
           : userAnswer
       const displayCorrectAnswer =
         item.type === 'judge'
-          ? formatChoiceAnswerDisplay(item.correctAnswer, question, options) || item.correctAnswer
+          ? formatChoiceAnswerDisplay(item.correctAnswer, item, options) || item.correctAnswer
           : item.correctAnswer
       return {
         id: item.id,
         index,
-        title: isChoice ? parseQuestionTitle(question).title : item.title,
-        questionType: item.type,
+        title: isChoice ? parseQuestionTitle(item).title : item.title,
+        type: item.type,
         sectionIndex,
         userAnswer: displayUserAnswer,
         correctAnswer: displayCorrectAnswer,
@@ -156,7 +152,7 @@ export function estimateSubjectiveSelfGrade(
     (section) =>
       !section.questionIds.some((id) => {
         const question = questionById.get(id)
-        return question && !isChoiceQuestionType(question.questionType)
+        return question && !isChoiceQuestionType(question.type)
       }) ||
       (typeof section.perScore === 'number' && section.perScore > 0),
   )
@@ -170,12 +166,7 @@ export function estimateSubjectiveSelfGrade(
     for (const questionId of section.questionIds) {
       const question = questionById.get(questionId)
       const rating = ratings[questionId]
-      if (
-        !question ||
-        !rating ||
-        isChoiceQuestionType(question.questionType) ||
-        !question.userAnswer
-      ) {
+      if (!question || !rating || isChoiceQuestionType(question.type) || !question.userAnswer) {
         continue
       }
       scores.push(unitScore * SELF_GRADE_MULTIPLIER[rating])

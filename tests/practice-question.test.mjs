@@ -19,7 +19,7 @@ const question = {
   id: 'qst000000000001',
   subjectCode: '15043',
   title: '哪些说法正确？',
-  questionType: 'multiple',
+  type: 'multiple',
   options: {
     A: '选项一',
     B: '选项二',
@@ -49,14 +49,14 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
   const judgeItem = {
     ...question,
     id: 'qst000000000002',
-    questionType: 'judge',
+    type: 'judge',
     options: {},
     correctAnswer: 'true',
   }
   const essayItem = {
     ...question,
     id: 'qst000000000003',
-    questionType: 'essay',
+    type: 'essay',
     options: {},
     correctAnswer: '参考要点',
   }
@@ -79,7 +79,7 @@ test('作答判分与交卷报告共用同一套答案解析规则（支持判�
     id: item.id,
     subjectCode: '15043',
     title: item.title,
-    type: item.questionType,
+    type: item.type,
     options: item.options,
     correctAnswer: item.correctAnswer,
     explanation: item.explanation,
@@ -225,8 +225,8 @@ test('有主观题缺少分值时，自评预计分按总题数均分', () => {
     totalCount: 4,
     objectiveScore: 30,
     questions: [
-      { id: 'one', questionType: 'essay', userAnswer: '已作答' },
-      { id: 'two', questionType: 'shortAnswer', userAnswer: '' },
+      { id: 'one', type: 'essay', userAnswer: '已作答' },
+      { id: 'two', type: 'shortAnswer', userAnswer: '' },
     ],
     sections: [{ questionIds: ['one'], perScore: 10 }, { questionIds: ['two'] }],
   }

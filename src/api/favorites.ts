@@ -4,7 +4,7 @@ import type {
   CollectionContext,
   CollectionQuery,
   FavoriteMutationResult,
-  PracticePaperLite,
+  PracticePaper,
 } from '@/types'
 
 /** 文档:GET /api/favorites?groupBy=&order=，聚合查询收藏 */
@@ -40,5 +40,5 @@ export function clearFavorites() {
 
 /** 文档:GET /api/favorites/practice?subjectCode= 或 ?paperId= */
 export function fetchFavoritePractice(params: { subjectCode?: string; paperId?: string }) {
-  return request<PracticePaperLite>('/favorites/practice', { query: params })
+  return request<PracticePaper>('/favorites/practice', { query: params })
 }

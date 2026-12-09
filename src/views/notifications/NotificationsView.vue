@@ -35,17 +35,15 @@ const groups = computed(() =>
     .filter((group) => group.items.length),
 )
 
-const guard = createSessionGuard()
-let version = 0
-let disposed = false
+const guard = createSessionGuard(() => auth.session?.token)
 
 function goBack() {
   navigateBackOrReplace(router, '/', ['/', '/me'])
 }
 
 async function load(append = false) {
-  const current = ++version
-  const isCurrent = guard.captureRead()
+  guard.reset()
+  const { isCurrent } = guard.start()
   const targetPage = append ? page.value + 1 : 1
   loading.value = true
   error.value = ''
@@ -56,7 +54,7 @@ async function load(append = false) {
   }
   try {
     const result = await fetchNotifications({ page: targetPage })
-    if (disposed || current !== version || !isCurrent()) return
+    if (!isCurrent()) return
     // 分页期间新发布的消息可能改变边界；同一条只展示一次。
     items.value = [
       ...new Map(
@@ -67,30 +65,29 @@ async function load(append = false) {
     page.value = targetPage
     void markAllRead()
   } catch (e) {
-    if (!disposed && current === version && isCurrent()) {
+    if (isCurrent()) {
       error.value = e instanceof Error ? e.message : '消息获取失败'
     }
   } finally {
-    if (!disposed && current === version) loading.value = false
+    if (isCurrent()) loading.value = false
   }
 }
 
 /** 无详情页：进入列表即视为全部已读；失败时保留未读点，下次加载重试。 */
 async function markAllRead() {
   if (marking.value || !items.value.some((item) => !item.readAt)) return
-  const current = version
   const isCurrent = guard.captureWrite()
   marking.value = true
   try {
     await notifications.markAllRead()
-    if (disposed || current !== version || !isCurrent()) return
+    if (!isCurrent()) return
     items.value.forEach((item) => {
       item.readAt = item.readAt ?? new Date().toISOString()
     })
   } catch {
     // 已读状态未保存时未读点仍在；摘要由 store 在成功路径统一刷新。
   } finally {
-    if (!disposed && current === version) marking.value = false
+    if (isCurrent()) marking.value = false
   }
 }
 
@@ -106,11 +103,7 @@ watch(
 
 onMounted(() => void notifications.refresh())
 
-onBeforeUnmount(() => {
-  disposed = true
-  version++
-  guard.reset()
-})
+onBeforeUnmount(guard.reset)
 </script>
 <template>
   <section class="flex min-h-dvh w-full min-w-0 flex-col bg-base-200/80 dark:bg-base-100">

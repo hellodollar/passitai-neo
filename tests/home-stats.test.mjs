@@ -3,9 +3,8 @@ import test from 'node:test'
 
 import { loadSource } from './helpers/load-source.mjs'
 
-const { formatProfileScore, summarizeRecentPracticeVolume } = await loadSource(
-  'utils/practice/home-stats.ts',
-)
+const { formatProfileScore, summarizeRecentPracticeVolume } =
+  await loadSource('utils/home-stats.ts')
 const { diffShanghaiCalendarDays, getShanghaiDayGroup } = await loadSource('utils/date.ts')
 const { fetchPracticeRecords } = await loadSource('api/practice.ts')
 

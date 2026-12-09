@@ -6,9 +6,8 @@ import {
   SUBJECTIVE_GRADING_POINT_META,
   SUBJECTIVE_GRADING_REASON_MESSAGES,
   SUBJECTIVE_REFERENCE_ANSWER_TABS,
-  type SubjectiveReferenceAnswerMode,
 } from '@/constants/practice'
-import type { PracticeResultQuestion } from '@/types'
+import type { PracticeResultQuestion, SubjectiveReferenceAnswerMode } from '@/types'
 import {
   formatQuestionText,
   getSubjectiveReferenceAnswer,
@@ -17,8 +16,8 @@ import {
 
 const props = defineProps<{ question: PracticeResultQuestion }>()
 const answerMode = ref<SubjectiveReferenceAnswerMode>('standard')
-const isChoice = computed(() => isChoiceQuestionType(props.question.questionType))
-const isMultiple = computed(() => props.question.questionType === 'multiple')
+const isChoice = computed(() => isChoiceQuestionType(props.question.type))
+const isMultiple = computed(() => props.question.type === 'multiple')
 const grading = computed(() => props.question.subjectiveGrading)
 const userAnswer = computed(() => formatQuestionText(props.question.userAnswer))
 const referenceAnswer = computed(() =>

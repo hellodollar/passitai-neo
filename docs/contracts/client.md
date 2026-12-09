@@ -221,7 +221,7 @@ interface ChangeEmailBody {
 `paperMode` 为 `bank / exam`（题库模式 / 套卷模式），与题集来源 `system / ai` 分开。
 （注：实践考核科目 `examType = 'practical'` 仅作展示，`GET /api/practice/resources` 固定返回空数组 `[]`。）
 
-详情附 `sections: [{ name, questionType?, perScore?, answerCount?, questionIds, items }]`（存在选答题如论述 3 选 2 时返回 `answerCount < questionIds.length`，主观自评与估分按该分组最高 `answerCount` 题得分汇总封顶）。
+详情附 `sections: [{ name, questionType?, perScore?, answerCount?, questionIds, items }]`（存在选答题如论述 3 选 2 时返回 `answerCount < questionIds.length`，主观自评与估分按该分组最高 `answerCount` 题得分汇总封顶）。**所有客户端接口自动过滤掉后端待支持题型（`type = 'unsupported'`）的分段与题目**，并按过滤后的有效题数计算 `questionCount`；若整份题集过滤后无有效题目则返回 `404`。
 每个 `items` 含 `id / subjectCode / knowledgePoints / title / type / options / correctAnswer / aiAnswer / aiMemoAnswer / explanation`（其中 `options` 为 `Partial<Record<'A'|'B'|'C'|'D'|'E'|'F', string>>`，判断题与主观题固定为 `{}`），保持分组和题序。
 相似题接口返回 `{ questionId, subjectCode, knowledgePoints, primaryPoint, items }`（每条含 `matchType: 'duplicate' | 'similar'`、`knowledgePoints` 与 `matchedPointKeys`；未打标题目也可通过指纹命中重复/同选项混淆题）；仅返回当前用户可见的启用题目，不含来源原文与指纹字段。
 `correctAnswer` 为正确/参考答案字符串（单选如 `'A'`，多选逗号分隔如 `'A,C'`，判断固定为 `'true'` / `'false'`，主观题为参考答案正文），`aiAnswer` 为 AI 润色完整答案或 null，`aiMemoAnswer` 为 AI 提炼的背诵精简答案或 null（仅文字主观题有值，便于报告页与解析页切换背诵视图），`explanation` 为解析字符串或 null，用于练习确认后的即时对错反馈与解析展示。
@@ -363,7 +363,7 @@ interface SubmitPracticePaperBody {
 
 服务端只接受当前用户可读取的启用题集（且所属科目启用并开考），校验每道答案对应题集内的有效题目及选项。
 每次新交卷都在 `0015 user_practice_records` 创建一条已交卷记录，即时完成**客观题（单选 / 多选 / 判断）与主观题（名词解释 / 简答 / 论述，纯本地零 AI 采分点引擎）**自动判分与统计固化。后续读取个人画像或发起评估时，根据最新交卷和自评记录刷新 `0016 user_subject_profiles`。交卷分数口径如下。
-- `objectiveScore`：当所有客观题分组都配置了 `perScore` 时按题累加（支持小数分），否则为 `null`；
+- `objectiveScore`：当所有客观题分组都配置了 `perScore > 0` 时按题累加（支持小数分），否则（含未标分值的 `perScore = 0` 笔试真题）为 `null`；
 - `subjectiveScore`：纯客观题集为 `null`；含主观题的题集交卷即由本地采分点引擎（优先读取 `questions.gradingRubric`，为空时按 `correctAnswer` 自动拆解要点、防抄题干/乱填与 0.5 分步长计分，支持选答题 `answerCount` 封顶）实时产出 `subjectiveScore`；
 - `score`：纯客观题集等于 `objectiveScore`；含主观题的题集直接等于 `objectiveScore + subjectiveScore`（无 `perScore` 时按 `100 / 总题数` 均分折算）。
 

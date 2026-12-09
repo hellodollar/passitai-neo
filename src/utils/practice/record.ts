@@ -7,7 +7,7 @@ import type {
   PracticeRecordContext,
   PracticeRecordIdentity,
   PracticeRecordProgress,
-  QuestionListItem,
+  Question,
 } from '@/types'
 
 import { getPreviewOptions, getQuestionOptions, isChoiceQuestionType } from './question'
@@ -312,22 +312,22 @@ export function questionFingerprint(question: PracticePaperItem) {
 
 function restoreRecordAnswer(
   raw: PracticeRecordAnswer,
-  question: QuestionListItem,
+  question: Question,
   fingerprint: string,
   confirmed: boolean,
 ): PracticeAnswerRecord | null {
   if (raw.fingerprint !== fingerprint) return null
-  if (isChoiceQuestionType(question.questionType)) {
+  if (isChoiceQuestionType(question.type)) {
     const options = getQuestionOptions(question)
     const allowed = new Set(
-      (options.length > 0 ? options : getPreviewOptions(question.questionType)).map(
+      (options.length > 0 ? options : getPreviewOptions(question.type)).map(
         (option) => option.value,
       ),
     )
     if (
       raw.values.some((value) => !allowed.has(value)) ||
       new Set(raw.values).size !== raw.values.length ||
-      (question.questionType !== 'multiple' && raw.values.length > 1) ||
+      (question.type !== 'multiple' && raw.values.length > 1) ||
       (confirmed && raw.values.length === 0)
     ) {
       return null
@@ -341,7 +341,7 @@ function restoreRecordAnswer(
 /** 继续沿用题目指纹校验；题目变化会使当前答案版本和待提交快照失效。 */
 export function restorePracticeRecord(
   record: PracticeRecord,
-  questions: QuestionListItem[],
+  questions: Question[],
   fingerprints: Record<string, string>,
 ) {
   const answers: Record<string, PracticeAnswerRecord> = {}

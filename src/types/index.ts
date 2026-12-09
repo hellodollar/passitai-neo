@@ -29,17 +29,11 @@ export type {
   NotificationSettings,
   NotificationSummary,
 } from './notification'
-export type { Paper, PaperDetail, PaperMode, PaperQuestion, PaperType } from './paper'
+export type { Paper, PaperDetail, PaperMode, PaperType } from './paper'
+export type { Question, QuestionOptionKey, QuestionOptions, QuestionType } from './question'
 export type {
-  QuestionContent,
-  QuestionListItem,
-  QuestionOptionKey,
-  QuestionOptions,
-  QuestionType,
-} from './question'
-export type {
+  PracticePaper,
   PracticePaperItem,
-  PracticePaperLite,
   PracticeResource,
   PracticeResultQuestion,
   PracticeResultQuestionStatus,
@@ -54,6 +48,7 @@ export type {
   SubjectiveGradingPointStatus,
   SubjectiveGradingReason,
   SubjectiveQuestionGrading,
+  SubjectiveReferenceAnswerMode,
   SubjectiveSelfGradeBody,
   SubjectiveSelfGradeRating,
   SubmitPracticePaperBody,

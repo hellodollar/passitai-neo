@@ -8,7 +8,7 @@ import { loadSource } from './helpers/load-source.mjs'
 const { normalizeSyncSubjectCodes } = await loadSource('api/sync.ts')
 const { fetchPaper } = await loadSource('api/practice.ts')
 const { useSyncManifestStore } = await loadSource('stores/sync-manifest.ts')
-const { diffSyncManifest } = await loadSource('utils/sync/manifest.ts')
+const { diffSyncManifest } = await loadSource('utils/sync-manifest.ts')
 
 const previousFetch = globalThis.fetch
 let calls

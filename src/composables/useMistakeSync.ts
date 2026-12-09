@@ -1,7 +1,7 @@
 import { addMistake, removeMistakeByContext } from '@/api/mistakes'
 import { useAuthStore } from '@/stores/auth'
 import { usePracticeSettingsStore } from '@/stores/practice-settings'
-import type { CollectionContext, PracticeAnswerRecord, QuestionListItem } from '@/types'
+import type { CollectionContext, PracticeAnswerRecord, Question } from '@/types'
 import {
   getCorrectOptionValues,
   isAnswerCorrect,
@@ -24,8 +24,8 @@ export function useMistakeSync(options: {
     showErrorToast(message)
   }
 
-  async function syncOnAnswered(question: QuestionListItem, record: PracticeAnswerRecord) {
-    if (!isChoiceQuestionType(question.questionType)) return
+  async function syncOnAnswered(question: Question, record: PracticeAnswerRecord) {
+    if (!isChoiceQuestionType(question.type)) return
     const correct = isAnswerCorrect(record, question)
     // 没有参考答案的选择题无法判分，既不收录也不移除。
     if (!correct && getCorrectOptionValues(question).length === 0) return

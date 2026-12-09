@@ -4,7 +4,7 @@
 
 ## 1. SPA 路由、登录回跳与历史
 
-使用 `createWebHistory(import.meta.env.BASE_URL)`（Cloudflare SPA 回退至 `index.html`），完整路由以 `src/router/index.ts` 为准：
+使用 `createWebHistory(import.meta.env.BASE_URL)`（Cloudflare SPA 回退至 `index.html`），完整路由与 `RouteMeta`（`auth / layout / wide / scroll`）集中在 `src/router/index.ts`；`App.vue` 直接按 `route.meta` 渲染页面容器与底栏，不再散落页面白名单：
 
 | 页面            | 路由 / name                                                               | 职责                                                                          |
 | --------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -43,9 +43,9 @@
 | 浏览记忆 | `sessionStorage`: `passitai:browse:<userId>:<page>`                    | 按账号与页面隔离（带内存兜底），不存列表与答案                        |
 | 本地作答 | `localStorage`: `passitai:practice-record:<userId>:<source>:<paperId>` | 按账号、来源（集合为 `collection:<groupBy>:<groupId>`）与清理代际隔离 |
 
-- 退出或清理会话清空当前账号本地作答、浏览记忆并由 `useAuthStore` 单点重置所有业务 Store（含 `useSyncManifestStore` 同步清单与公开题集会话缓存，不动服务端收藏/错题/报告）。
+- 退出或清理会话清空当前账号本地作答、浏览记忆并由 `useAuthStore` 单点显式重置所有会话级业务 Store（含 `useSyncManifestStore` 同步清单与公开题集会话缓存，不动服务端收藏/错题/报告）。
 - 首页在考试计划就绪后经 `useSyncManifestStore` 调用 `GET /api/sync/manifest`（携带 `If-None-Match` 支持 `304`），按 `catalogVersion` / `profileVersion` / `manifestVersion` / `contentVersion` 精准刷新目录、画像、资源与题集缓存。
-- 首页/收藏/错题由 `useBrowseScroll` 在内容渲染后恢复滚动；`HomePracticeResources` 用 `AbortController` 取消旧请求，其余列表与弹窗结合序号/Token/卸载守卫忽略迟到响应。
+- 首页/收藏/错题由 `useBrowseScroll` 在内容渲染后恢复滚动；Store 与页面/弹窗异步竞态统一经 `createSessionGuard`（支持纪元递增、会话令牌核对与 `AbortController` 自动取消）防御，离页或切账号立即中止并忽略迟到响应。
 
 ## 5. 视觉、字号、图标与圆角标尺（以首页为基准）
 

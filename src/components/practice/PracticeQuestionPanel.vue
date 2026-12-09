@@ -3,7 +3,7 @@ import { CircleCheck, CircleX, ClipboardCheck } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { questionTypeLabels } from '@/generated/domain-values'
-import type { PracticeAnswerRecord, QuestionListItem } from '@/types'
+import type { PracticeAnswerRecord, Question } from '@/types'
 import {
   formatQuestionText,
   getCorrectOptionValues,
@@ -17,7 +17,7 @@ import {
 
 /** 单题作答面板：题干与选项渲染、主观题输入、答后反馈与解析展示。 */
 const props = defineProps<{
-  question: QuestionListItem
+  question: Question
   subjectName: string
   sectionNotice?: string
   selectedValues: Set<string>
@@ -32,14 +32,14 @@ const emit = defineEmits<{
   'update:textAnswer': [value: string]
 }>()
 
-const expectsChoiceQuestion = computed(() => isChoiceQuestionType(props.question.questionType))
-const isMultipleQuestion = computed(() => props.question.questionType === 'multiple')
-const typeLabel = computed(() => questionTypeLabels[props.question.questionType])
+const expectsChoiceQuestion = computed(() => isChoiceQuestionType(props.question.type))
+const isMultipleQuestion = computed(() => props.question.type === 'multiple')
+const typeLabel = computed(() => questionTypeLabels[props.question.type])
 const displayTitle = computed(() => parseQuestionTitle(props.question).title)
 
 const resolvedOptions = computed<NormalizedQuestionOption[]>(() => {
   const options = getQuestionOptions(props.question)
-  return options.length > 0 ? options : getPreviewOptions(props.question.questionType)
+  return options.length > 0 ? options : getPreviewOptions(props.question.type)
 })
 const isChoiceMode = computed(() => resolvedOptions.value.length > 0)
 
@@ -59,7 +59,7 @@ const correctAnswerText = computed(() => {
   if (correctOptionValues.value.size > 0) {
     return resolvedOptions.value
       .filter((option) => correctOptionValues.value.has(option.value))
-      .map((option) => (props.question.questionType === 'judge' ? option.text : option.label))
+      .map((option) => (props.question.type === 'judge' ? option.text : option.label))
       .join('、')
   }
   return formatQuestionText(props.question.correctAnswer)
@@ -160,7 +160,7 @@ function optionMarkerClasses(optionValue: string) {
   <section v-if="expectsChoiceQuestion" class="px-4 pt-3.5">
     <div
       class="grid gap-2"
-      :class="question.questionType === 'judge' ? 'grid-cols-2 gap-2.5' : 'grid-cols-1'"
+      :class="question.type === 'judge' ? 'grid-cols-2 gap-2.5' : 'grid-cols-1'"
     >
       <button
         v-for="option in resolvedOptions"

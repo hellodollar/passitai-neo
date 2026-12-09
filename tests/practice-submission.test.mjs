@@ -3,9 +3,8 @@ import { afterEach, beforeEach, test } from 'node:test'
 
 import { loadSource } from './helpers/load-source.mjs'
 
-const { preparePracticeSubmission, settlePracticeSubmission } = await loadSource(
-  'utils/practice/submission.ts',
-)
+const { preparePracticeSubmission, settlePracticeSubmission, toSubmissionAnswers } =
+  await loadSource('utils/practice/submission.ts')
 const {
   createPracticeRecord,
   updatePracticeRecord,
@@ -13,7 +12,6 @@ const {
   readPracticeRecord,
   restorePracticeRecord,
 } = await loadSource('utils/practice/record.ts')
-const { toSubmissionAnswers } = await loadSource('utils/practice/submission-answers.ts')
 const { buildSubmissionResult } = await loadSource('utils/practice/result.ts')
 
 const startedAt = Date.now() - 5000
@@ -26,19 +24,19 @@ const context = {
 const questions = [
   {
     id: 'que_one',
-    questionType: 'single',
+    type: 'single',
     title: '单选',
     options: { A: '甲', B: '乙' },
     correctAnswer: 'A',
   },
   {
     id: 'que_two',
-    questionType: 'multiple',
+    type: 'multiple',
     title: '多选',
     options: { A: '甲', B: '乙' },
     correctAnswer: 'AB',
   },
-  { id: 'que_three', questionType: 'essay', title: '论述', options: {}, correctAnswer: '参考答案' },
+  { id: 'que_three', type: 'essay', title: '论述', options: {}, correctAnswer: '参考答案' },
 ]
 const paperDetail = {
   id: context.paperId,
@@ -57,7 +55,7 @@ const paperDetail = {
         id: question.id,
         subjectCode: '15043',
         title: question.title,
-        type: question.questionType,
+        type: question.type,
         options: question.options,
         correctAnswer: question.correctAnswer,
         explanation: null,

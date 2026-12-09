@@ -31,7 +31,7 @@
 
 ### 模块与结构边界
 
-- **目录职责**：`views/<业务>/`（路由页 `XxxView.vue`）、`components/common/`（无业务请求基础 UI）、`components/<业务>/`、`composables/`（`useXxx.ts`）、`api/`（统一经 `api/http.ts`）、`stores/`、`types/`（统一经 `@/types` 聚合导出）、`constants/`（含 `STORAGE_KEYS`）、`utils/`（纯函数）、`generated/`（只读）。
+- **目录职责**：`views/<业务>/`（路由页 `XxxView.vue`）、`components/common/`（通用基础 UI 与导航/提示组件）、`components/<业务>/`、`composables/`（`useXxx.ts`）、`api/`（统一经 `api/http.ts`）、`stores/`（由 `useAuthStore` 单点重置会话级状态）、`types/`（与后端字段 1:1 对齐，统一经 `@/types` 聚合导出）、`constants/`、`utils/`（纯函数）、`generated/`（只读）。
 - **已确认结构边界**：`FavoritesView` 与 `MistakesView` 独立维护页面（共用 `useCollectionGroups`，不合并为 `LibraryView`）；普通题集、收藏、错题统一进入 `PracticeView`（不重建独立 `PaperView`）；考试计划统一使用 `exam-plan` / `useExamPlanStore`。
 
 ### 不可逾越的红线
@@ -44,7 +44,7 @@
 ## 5. 编码质量与工程规范
 
 - **风格与类型**：`<script setup lang="ts">` + Composition API，两空格、单引号、**无分号**（`oxfmt` 仅格式化改动文件）；TypeScript `strict`（零 `any`、禁用大范围断言掩盖接口不符）；`src/types/` 外部统一从 `@/types` 导入。
-- **单一异步 Store 范式**：远程配置/状态 Store 统一使用 `createSessionGuard()`，状态命名统一 `isLoaded / isLoading / error: Ref<string | null>` 与 `load() / save() / reset()`；由 `useAuthStore` 单点调用各 Store `reset()`，业务 Store 不重复 `watch` Token。
+- **单一异步 Store 范式**：远程配置/状态 Store 统一使用 `createSessionGuard()`，状态命名统一 `isLoaded / isLoading / error: Ref<string | null>` 与 `load() / save() / reset()`；由 `useAuthStore` 单点显式调用各会话级 Store 的 `reset()`，业务 Store 不重复 `watch` Token。
 - **竞态与生命周期防御**：请求发出时固定身份和目标，支持取消的传递 `AbortSignal`，离页/卸载/切账号后忽略迟到响应与旧 401；主动取消不弹业务错误，失败请求保留旧数据与重试入口，绝不伪装为「暂无数据」。
 - **单向数据流与语义化**：不直接修改 props，派生状态用 `computed`；原生语义元素（`button` / `a` / `form`），用户与接口文本默认插值展示不直注 HTML。
 

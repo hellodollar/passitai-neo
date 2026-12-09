@@ -9,6 +9,7 @@ import type {
   PracticeResultQuestionStatus,
   SubjectiveGradingPointStatus,
   SubjectiveGradingReason,
+  SubjectiveReferenceAnswerMode,
   SubjectiveSelfGradeRating,
 } from '@/types'
 
@@ -62,8 +63,6 @@ export const SUBJECTIVE_GRADING_REASON_MESSAGES: Record<SubjectiveGradingReason,
   copied_stem: '作答与题干高度重复，未计分',
   gibberish: '检测到无效字符或乱填内容，未计分',
 }
-
-export type SubjectiveReferenceAnswerMode = 'standard' | 'memo'
 
 /** 练习报告主观题参考答案版本切换（默认「参考答案」，展示 aiAnswer || correctAnswer）。 */
 export const SUBJECTIVE_REFERENCE_ANSWER_TABS: ReadonlyArray<{

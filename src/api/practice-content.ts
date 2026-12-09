@@ -1,7 +1,7 @@
 import { fetchFavoritePractice } from '@/api/favorites'
 import { fetchMistakePractice } from '@/api/mistakes'
 import { fetchPaper } from '@/api/practice'
-import type { CollectionGroupBy, PracticePaperLite, PracticeSource } from '@/types'
+import type { CollectionGroupBy, PracticePaper, PracticeSource } from '@/types'
 
 export type PracticeTarget =
   | { source: 'practice'; paperId: string }
@@ -9,7 +9,7 @@ export type PracticeTarget =
 
 /** 三种入口统一返回同构的作答内容，无需额外查科目或解包。 */
 export async function fetchPracticeContent(target: PracticeTarget): Promise<{
-  paper: PracticePaperLite
+  paper: PracticePaper
   favoriteQuestionIds: string[]
   canSubmit: boolean
 }> {

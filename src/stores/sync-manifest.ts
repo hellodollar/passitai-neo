@@ -8,7 +8,7 @@ import {
   createEmptySyncManifestDiff,
   diffSyncManifest,
   indexManifestPaperVersions,
-} from '@/utils/sync/manifest'
+} from '@/utils/sync-manifest'
 
 export type SyncManifestResult = {
   notModified: boolean

@@ -3,7 +3,7 @@ import type {
   CollectionAggregate,
   CollectionContext,
   CollectionQuery,
-  PracticePaperLite,
+  PracticePaper,
 } from '@/types'
 
 /** 文档:GET /api/mistakes?groupBy=&order=，聚合查询错题 */
@@ -34,5 +34,5 @@ export function clearMistakes() {
 
 /** 文档:GET /api/mistakes/practice?subjectCode= 或 ?paperId= */
 export function fetchMistakePractice(params: { subjectCode?: string; paperId?: string }) {
-  return request<PracticePaperLite>('/mistakes/practice', { query: params })
+  return request<PracticePaper>('/mistakes/practice', { query: params })
 }

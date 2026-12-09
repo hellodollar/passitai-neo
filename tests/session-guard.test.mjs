@@ -78,3 +78,26 @@ test('reset 后新捕获的守卫恢复有效', () => {
   assert.equal(stale(), false)
   assert.equal(fresh(), true)
 })
+
+test('start 自动中止上一请求并在 reset 或自定义令牌变化时失效', () => {
+  let token = 'token-1'
+  const guard = createSessionGuard(() => token)
+  const first = guard.start()
+  assert.equal(first.signal.aborted, false)
+  assert.equal(first.isCurrent(), true)
+
+  const second = guard.start()
+  assert.equal(first.signal.aborted, true)
+  assert.equal(first.isCurrent(), false)
+  assert.equal(second.signal.aborted, false)
+  assert.equal(second.isCurrent(), true)
+
+  token = 'token-2'
+  assert.equal(second.isCurrent(), false)
+
+  const third = guard.start()
+  assert.equal(third.isCurrent(), true)
+  guard.reset()
+  assert.equal(third.signal.aborted, true)
+  assert.equal(third.isCurrent(), false)
+})

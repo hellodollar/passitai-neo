@@ -4,11 +4,20 @@ import { AUTH_INVALIDATED_EVENT } from '@/constants/app'
 import { useAuthStore } from '@/stores/auth'
 import { showErrorToast } from '@/utils/toast'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    auth: 'required' | 'guest' | 'public'
+    layout: 'tab' | 'page' | 'bare'
+    wide?: boolean
+    scroll?: 'managed' | 'auto'
+  }
+}
+
 export function createAppRouter(history: RouterHistory) {
   const router = createRouter({
     history,
     scrollBehavior(to, from, savedPosition) {
-      if (['home', 'favorites', 'mistakes'].includes(String(to.name)) || to.path === from.path) {
+      if (to.meta.scroll === 'managed' || to.path === from.path) {
         return false
       }
       return savedPosition ?? { left: 0, top: 0 }
@@ -18,23 +27,27 @@ export function createAppRouter(history: RouterHistory) {
         path: '/',
         name: 'home',
         component: () => import('@/views/home/HomeView.vue'),
+        meta: { auth: 'required', layout: 'tab', scroll: 'managed' },
       },
       {
         path: '/practice/:paperId',
         name: 'practice',
         component: () => import('@/views/practice/PracticeView.vue'),
         props: (route) => ({ source: 'practice', paperId: route.params.paperId }),
+        meta: { auth: 'required', layout: 'page' },
       },
       {
         path: '/practice/:paperId/result/:submissionId',
         name: 'practice-result',
         component: () => import('@/views/practice/PracticeResultView.vue'),
         props: true,
+        meta: { auth: 'required', layout: 'page', wide: true },
       },
       {
         path: '/favorites',
         name: 'favorites',
         component: () => import('@/views/favorites/FavoritesView.vue'),
+        meta: { auth: 'required', layout: 'tab', scroll: 'managed' },
       },
       {
         path: '/favorites/practice/:groupBy(subject|paper)/:groupId',
@@ -45,11 +58,13 @@ export function createAppRouter(history: RouterHistory) {
           groupBy: route.params.groupBy,
           groupId: route.params.groupId,
         }),
+        meta: { auth: 'required', layout: 'page' },
       },
       {
         path: '/mistakes',
         name: 'mistakes',
         component: () => import('@/views/mistakes/MistakesView.vue'),
+        meta: { auth: 'required', layout: 'tab', scroll: 'managed' },
       },
       {
         path: '/mistakes/practice/:groupBy(subject|paper)/:groupId',
@@ -60,50 +75,56 @@ export function createAppRouter(history: RouterHistory) {
           groupBy: route.params.groupBy,
           groupId: route.params.groupId,
         }),
+        meta: { auth: 'required', layout: 'page' },
       },
       {
         path: '/notifications',
         name: 'notifications',
         component: () => import('@/views/notifications/NotificationsView.vue'),
+        meta: { auth: 'required', layout: 'page' },
       },
       {
         path: '/me',
         name: 'me',
         component: () => import('@/views/me/MeView.vue'),
+        meta: { auth: 'required', layout: 'tab' },
       },
       {
         path: '/login',
         name: 'login',
         component: () => import('@/views/auth/LoginView.vue'),
+        meta: { auth: 'guest', layout: 'bare' },
       },
       {
         path: '/register',
         name: 'register',
         component: () => import('@/views/auth/RegisterView.vue'),
+        meta: { auth: 'guest', layout: 'bare' },
       },
       {
         path: '/:pathMatch(.*)*',
         name: 'not-found',
         component: () => import('@/views/NotFoundView.vue'),
+        meta: { auth: 'public', layout: 'bare' },
       },
     ],
   })
 
-  // 登录、注册和未找到页公开，其余页面均需登录。
   router.beforeEach((to) => {
     const auth = useAuthStore()
-    const isAuthPage = to.name === 'login' || to.name === 'register'
-    if (!isAuthPage && to.name !== 'not-found' && !auth.isAuthenticated) {
+    if (to.meta.auth === 'required' && !auth.isAuthenticated) {
       return { name: 'login', query: { redirect: to.fullPath } }
     }
-    if (isAuthPage && auth.isAuthenticated) return { name: 'home' }
+    if (to.meta.auth === 'guest' && auth.isAuthenticated) {
+      return { name: 'home' }
+    }
   })
 
   window.addEventListener(AUTH_INVALIDATED_EVENT, () => {
     // 先清会话，登录页守卫才能放行。
     useAuthStore().clearSession()
     const current = router.currentRoute.value
-    if (!current.name || ['login', 'register', 'not-found'].includes(String(current.name))) return
+    if (!current.name || current.meta.auth !== 'required') return
     showErrorToast('登录状态已失效，请重新登录')
     void router.replace({ name: 'login', query: { redirect: current.fullPath } })
   })

@@ -28,6 +28,7 @@ import type {
 import { resolvePracticeReturn, returnToPracticeList } from '@/utils/browse/navigation'
 import { formatQuestionText, isChoiceQuestionType } from '@/utils/practice/question'
 import { estimateSubjectiveSelfGrade } from '@/utils/practice/result'
+import { createSessionGuard } from '@/utils/session-guard'
 import { showSuccessToast } from '@/utils/toast'
 
 const props = defineProps<{ paperId: string; submissionId: string }>()
@@ -60,11 +61,11 @@ const adjustingScore = ref(false)
 const evaluationPopupOpen = ref(false)
 const latestEvaluation = ref<UserSubjectEvaluation | null>(null)
 const evaluatingSubject = ref(false)
-let evaluationRequest = 0
+const evaluationGuard = createSessionGuard(() => auth.session?.token)
 
 const questions = computed(() => result.value?.questions ?? [])
 const subjectiveQuestions = computed(() =>
-  questions.value.filter((question) => !isChoiceQuestionType(question.questionType)),
+  questions.value.filter((question) => !isChoiceQuestionType(question.type)),
 )
 const reviewQuestions = computed(() =>
   questions.value.filter((question) => {
@@ -204,18 +205,17 @@ async function handleSubmitSelfGrade() {
 async function evaluateAfterPractice() {
   const subjectCode = result.value?.subjectCode
   if (!subjectCode || evaluatingSubject.value) return
-  const request = ++evaluationRequest
-  const token = auth.session?.token
+  const { isCurrent } = evaluationGuard.start()
   evaluatingSubject.value = true
   try {
     const evaluation = await evaluateSubject(subjectCode, { triggerType: 'practice' })
-    if (request !== evaluationRequest || token !== auth.session?.token) return
+    if (!isCurrent()) return
     latestEvaluation.value = evaluation
     evaluationPopupOpen.value = true
   } catch {
     // 请求层已显示错误。
   } finally {
-    if (request === evaluationRequest) evaluatingSubject.value = false
+    if (isCurrent()) evaluatingSubject.value = false
   }
 }
 
@@ -244,11 +244,11 @@ watch(
     evaluationPopupOpen.value = false
     latestEvaluation.value = null
     evaluatingSubject.value = false
-    evaluationRequest++
+    evaluationGuard.reset()
   },
   { flush: 'sync' },
 )
-onScopeDispose(() => evaluationRequest++)
+onScopeDispose(evaluationGuard.reset)
 </script>
 
 <template>
@@ -560,7 +560,7 @@ onScopeDispose(() => evaluationRequest++)
                   <span class="font-semibold text-base-content/70"
                     >第 {{ activeQuestion.index }} 题</span
                   >
-                  <span>{{ questionTypeLabels[activeQuestion.questionType] }}</span>
+                  <span>{{ questionTypeLabels[activeQuestion.type] }}</span>
                   <span
                     class="rounded-full px-2.5 py-0.5 text-[11px] font-medium"
                     :class="RESULT_STATUS_META[activeQuestion.status].badgeClass"

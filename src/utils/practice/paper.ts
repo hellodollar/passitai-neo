@@ -1,15 +1,30 @@
 import { questionTypeLabels } from '@/generated/domain-values'
-import type { PracticePaperItem, PracticePaperLite, QuestionListItem } from '@/types'
+import type { PracticePaper, PracticePaperItem, Question } from '@/types'
 
-import { shuffleWithSeed } from './order'
-import { toQuestionListItem } from './question'
 import { questionFingerprint } from './record'
+
+/** 同一轮练习使用稳定种子，避免刷新后题序再次改变；不修改原数组。 */
+function shuffleWithSeed<T>(items: readonly T[], seed: string): T[] {
+  const ordered = [...items]
+  let state = 2166136261
+  for (let index = 0; index < seed.length; index++) {
+    state = Math.imul(state ^ seed.charCodeAt(index), 16777619) >>> 0
+  }
+  for (let index = ordered.length - 1; index > 0; index--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    const target = Math.floor((state / 4294967296) * (index + 1))
+    const value = ordered[index]!
+    ordered[index] = ordered[target]!
+    ordered[target] = value
+  }
+  return ordered
+}
 
 export type AnswerSheetGroup = {
   key: string
   label: string
   startIndex: number
-  questions: QuestionListItem[]
+  questions: Question[]
   perScore?: number
   answerCount?: number
 }
@@ -71,14 +86,18 @@ export function summarizePracticeCompletion(
 }
 
 /** 将 API 题集按原 Section/题目顺序整理为练习页所需的题目、分组与指纹。 */
-export function preparePracticePaper(paper: PracticePaperLite) {
-  const questions: QuestionListItem[] = []
+export function preparePracticePaper(paper: PracticePaper) {
+  const questions: Question[] = []
   const groups: AnswerSheetGroup[] = []
   const fingerprints: Record<string, string> = {}
   const itemsById = new Map<string, PracticePaperItem>()
 
   for (const [index, section] of paper.sections.entries()) {
-    const groupQuestions = section.items.map((item) => toQuestionListItem(item, paper.subjectCode))
+    const groupQuestions: Question[] = section.items.map((item) => ({
+      ...item,
+      subjectCode: item.subjectCode || paper.subjectCode,
+      options: item.options ?? {},
+    }))
     for (const item of section.items) {
       fingerprints[item.id] = questionFingerprint(item)
       itemsById.set(item.id, item)

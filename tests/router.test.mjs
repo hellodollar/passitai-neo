@@ -286,3 +286,16 @@ test('三个入口共用作答页面，收藏与错题保留各自列表', () =>
   assert.match(pageLoaders.favorites, /favorites\/FavoritesView\.vue/)
   assert.match(pageLoaders.mistakes, /mistakes\/MistakesView\.vue/)
 })
+
+test('全部路由均声明 meta.auth 与 meta.layout，由元数据驱动宽屏和滚动策略', () => {
+  for (const record of router.getRoutes()) {
+    assert.ok(['required', 'guest', 'public'].includes(record.meta.auth), String(record.name))
+    assert.ok(['tab', 'page', 'bare'].includes(record.meta.layout), String(record.name))
+  }
+  assert.equal(router.resolve('/practice/papone/result/recone').meta.wide, true)
+  assert.equal(router.resolve('/').meta.scroll, 'managed')
+  assert.equal(router.resolve('/favorites').meta.scroll, 'managed')
+  assert.equal(router.resolve('/mistakes').meta.scroll, 'managed')
+  assert.equal(router.resolve('/me').meta.layout, 'tab')
+  assert.equal(router.resolve('/login').meta.layout, 'bare')
+})

@@ -3,13 +3,13 @@ import { Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref } from 'vue'
 
 import BasePopup from '@/components/common/BasePopup.vue'
-import type { PracticeAnswerRecord, QuestionListItem } from '@/types'
+import type { PracticeAnswerRecord, Question } from '@/types'
 import { isSelectiveGroup, type AnswerSheetGroup } from '@/utils/practice/paper'
 import { isAnswerCorrect, isChoiceQuestionType } from '@/utils/practice/question'
 
 /** 答题卡：完整题号按题型连续展示，仅题号区滚动。 */
 const props = defineProps<{
-  questions: QuestionListItem[]
+  questions: Question[]
   groups: AnswerSheetGroup[]
   currentIndex: number
   answerRecords: Record<string, PracticeAnswerRecord>
@@ -40,19 +40,19 @@ const ungradedCount = computed(() =>
 )
 const visibleGroups = computed(() => props.groups.filter((group) => group.questions.length > 0))
 
-function questionResultLabel(question: QuestionListItem) {
+function questionResultLabel(question: Question) {
   const record = props.answerRecords[question.id]
   if (!record) return '未答'
-  if (!isChoiceQuestionType(question.questionType) || !question.correctAnswer) return '已答'
+  if (!isChoiceQuestionType(question.type) || !question.correctAnswer) return '已答'
   return isAnswerCorrect(record, question) ? '正确' : '错误'
 }
 
-function questionResultClasses(question: QuestionListItem, current: boolean) {
+function questionResultClasses(question: Question, current: boolean) {
   const record = props.answerRecords[question.id]
   let content = 'bg-base-100 text-base-content/70'
   let border = 'border-base-300'
   if (record) {
-    if (!isChoiceQuestionType(question.questionType) || !question.correctAnswer) {
+    if (!isChoiceQuestionType(question.type) || !question.correctAnswer) {
       content = 'bg-secondary/10 text-secondary'
       border = 'border-secondary/30'
     } else if (isAnswerCorrect(record, question)) {

@@ -4,6 +4,7 @@ import { fetchPaper, fetchPracticeSubmission, submitSubjectiveSelfGrade } from '
 import { useAuthStore } from '@/stores/auth'
 import type { PaperDetail, PracticeSubmissionResult, SubjectiveSelfGradeRating } from '@/types'
 import { buildSubmissionResult } from '@/utils/practice/result'
+import { createSessionGuard } from '@/utils/session-guard'
 
 type PracticeResultOptions = {
   paperId: () => string
@@ -20,20 +21,20 @@ export function usePracticeResult(options: PracticeResultOptions) {
   const submittingSelfGrade = ref(false)
   const selfGradeError = ref('')
   let loadedPaper: PaperDetail | null = null
-  let requestId = 0
   let disposed = false
+  const guard = createSessionGuard(() => auth.session?.token)
 
   async function loadResult() {
     if (disposed) return
-    const currentRequestId = ++requestId
+    guard.reset()
+    const request = guard.start()
     const paperId = options.paperId()
     const submissionId = options.submissionId()
     const subjectName = options.subjectName()
     const token = auth.session?.token
     const isCurrent = () =>
       !disposed &&
-      currentRequestId === requestId &&
-      token === auth.session?.token &&
+      request.isCurrent() &&
       paperId === options.paperId() &&
       submissionId === options.submissionId()
 
@@ -75,13 +76,12 @@ export function usePracticeResult(options: PracticeResultOptions) {
     const submissionId = options.submissionId()
     const subjectName = options.subjectName()
     const token = auth.session?.token
-    const currentRequestId = requestId
+    const isSessionCurrent = guard.captureWrite()
     if (!paperId || !submissionId || !token || Object.keys(ratings).length === 0) return false
 
     const isCurrent = () =>
       !disposed &&
-      currentRequestId === requestId &&
-      token === auth.session?.token &&
+      isSessionCurrent() &&
       paperId === options.paperId() &&
       submissionId === options.submissionId()
 
@@ -109,7 +109,7 @@ export function usePracticeResult(options: PracticeResultOptions) {
   )
   onScopeDispose(() => {
     disposed = true
-    requestId++
+    guard.reset()
   })
 
   return {

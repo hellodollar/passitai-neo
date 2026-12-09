@@ -11,6 +11,7 @@ import { loadSource } from './helpers/load-source.mjs'
 
 const { domainValues, openedProvinceOptions } = await loadSource('generated/domain-values.ts')
 const { useExamPlanStore } = await loadSource('stores/exam-plan.ts')
+const { createSessionGuard } = await loadSource('utils/session-guard.ts')
 
 const previousFetch = globalThis.fetch
 const examPlanFixture = {
@@ -191,6 +192,7 @@ test('ExamPlanPopup 展示非笔试科目但禁用选择，仅允许勾选并保
         },
       }),
     },
+    '@/utils/session-guard': { createSessionGuard },
     '@/utils/toast': { showSuccessToast() {} },
   }
   const module = { exports: {} }

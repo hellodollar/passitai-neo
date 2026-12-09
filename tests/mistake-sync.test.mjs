@@ -81,7 +81,7 @@ function question(overrides = {}) {
     id: 'qstone',
     subjectCode: '15043',
     title: '题目',
-    questionType: 'single',
+    type: 'single',
     options: { A: '甲', B: '乙' },
     correctAnswer: 'A',
     explanation: null,
@@ -164,7 +164,7 @@ test('答对但未开启自动移除时不请求移除', async () => {
 
 test('非选择题与缺少上下文的题目不触发同步', async () => {
   const { sync } = setup({ context: () => null })
-  await sync.syncOnAnswered(question({ questionType: 'essay' }), answer('qstone', [], '作答'))
+  await sync.syncOnAnswered(question({ type: 'essay' }), answer('qstone', [], '作答'))
   await sync.syncOnAnswered(question(), answer('qstone', ['B']))
   assert.equal(requests.length, 0)
 })

@@ -1,8 +1,8 @@
 import type { PracticeResourceType } from '@/generated/practice-resource-values'
 
 import type { CollectionSource } from './collection'
-import type { Paper, PaperQuestion } from './paper'
-import type { QuestionType } from './question'
+import type { Paper } from './paper'
+import type { Question, QuestionType } from './question'
 
 // ---- Practice ----
 
@@ -16,7 +16,7 @@ export type PracticeResource = {
 }
 
 /** 练习页与收藏/错题练习共用的同构题集结构。 */
-export type PracticePaperLite = {
+export type PracticePaper = {
   /** 真实题集 ID；按科目聚合时没有题集 ID。 */
   id?: string
   name: string
@@ -32,7 +32,7 @@ export type PracticePaperLite = {
   }>
 }
 
-export type PracticePaperItem = PaperQuestion & {
+export type PracticePaperItem = Question & {
   /** 收藏记录 ID，与错题记录 ID 分开；未收藏时为 null。 */
   favId?: string | null
   /** 错题记录 ID，只用于移除错题，不可用于取消收藏。 */
@@ -101,6 +101,8 @@ export type SubmitPracticePaperBody = {
 
 export type SubjectiveSelfGradeRating = 'mastered' | 'partial' | 'missed'
 
+export type SubjectiveReferenceAnswerMode = 'standard' | 'memo'
+
 export type SubjectiveSelfGradeBody = {
   ratings: Record<string, SubjectiveSelfGradeRating>
 }
@@ -120,7 +122,7 @@ export type PracticeResultQuestion = {
   id: string
   index: number
   title: string
-  questionType: QuestionType
+  type: QuestionType
   sectionIndex?: number
   userAnswer: string
   correctAnswer: string

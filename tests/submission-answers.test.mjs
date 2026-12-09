@@ -3,13 +3,13 @@ import test from 'node:test'
 
 import { loadSource } from './helpers/load-source.mjs'
 
-const { toSubmissionAnswers } = await loadSource('utils/practice/submission-answers.ts')
+const { toSubmissionAnswers } = await loadSource('utils/practice/submission.ts')
 
 test('交卷数据按题型转换，并排除不属于当前题集的旧答案', () => {
   const questions = [
-    { id: 'single', questionType: 'single' },
-    { id: 'multiple', questionType: 'multiple' },
-    { id: 'essay', questionType: 'essay' },
+    { id: 'single', type: 'single' },
+    { id: 'multiple', type: 'multiple' },
+    { id: 'essay', type: 'essay' },
   ]
   const records = {
     single: { questionId: 'single', text: 'A', values: ['A'] },

@@ -215,8 +215,8 @@ test('按题目恢复、页面保存、刷新读取的完整链路保留作答',
   writePracticeRecord(initial)
   const loaded = readPracticeRecord(context)
   const questions = [
-    { id: answer.questionId, questionType: 'single', options: { A: '选项A', B: '选项B' } },
-    { id: input.questionId, questionType: 'essay', options: {} },
+    { id: answer.questionId, type: 'single', options: { A: '选项A', B: '选项B' } },
+    { id: input.questionId, type: 'essay', options: {} },
   ]
   const restored = restorePracticeRecord(loaded, questions, {
     [answer.questionId]: answer.fingerprint,
@@ -251,7 +251,7 @@ test('题目变更剔除失效答案、输入和位置，使待提交失效，�
   const questions = [
     {
       id: answer.questionId,
-      questionType: 'single',
+      type: 'single',
       options: { A: '选项A', B: '选项B' },
     },
   ]

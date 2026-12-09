@@ -14,6 +14,7 @@ import type {
   CollectionSource,
 } from '@/types'
 import { parseCollectionFilters, readBrowseState, writeBrowseState } from '@/utils/browse/state'
+import { createSessionGuard } from '@/utils/session-guard'
 
 /**
  * 收藏夹与错题本共享的列表筛选、排序、竞态保护与跳转逻辑。
@@ -32,7 +33,7 @@ export function useCollectionGroups(options: {
   )
 
   let loadedToken: string | undefined
-  let loadSequence = 0
+  const loadGuard = createSessionGuard(() => auth.session?.token)
 
   const items = ref<CollectionAggregateItem[]>([])
   const loading = ref(true)
@@ -48,11 +49,9 @@ export function useCollectionGroups(options: {
   const displayedSortOrder = ref<CollectionOrder>('desc')
 
   async function loadGroups() {
-    const sequence = ++loadSequence
+    const request = loadGuard.start()
     const userId = auth.session?.user.id ?? ''
-    const token = auth.session?.token
-    const isCurrent = () =>
-      sequence === loadSequence && token === auth.session?.token && auth.isAuthenticated
+    const isCurrent = () => request.isCurrent() && auth.isAuthenticated
     const requestedGroup = groupMode.value
     const requestedField = sortField.value
     const requestedOrder = sortOrder.value
@@ -198,9 +197,7 @@ export function useCollectionGroups(options: {
     { immediate: true },
   )
 
-  onBeforeUnmount(() => {
-    ++loadSequence
-  })
+  onBeforeUnmount(loadGuard.reset)
 
   return {
     items,

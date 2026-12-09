@@ -5,7 +5,7 @@ import type {
   PracticeRecord,
   PracticeRecordAnswer,
   PracticeRecordContext,
-  QuestionListItem,
+  Question,
 } from '@/types'
 import {
   createPracticeRecord,
@@ -18,12 +18,12 @@ import {
   isPracticeRecordCurrent,
   subscribePracticeRecordChanges,
 } from '@/utils/practice/record-control'
-import { toSubmissionAnswers } from '@/utils/practice/submission-answers'
+import { toSubmissionAnswers } from '@/utils/practice/submission'
 import { showErrorToast } from '@/utils/toast'
 
 type PracticeRecordDependencies = {
   userId: () => string | undefined
-  questions: Ref<QuestionListItem[]>
+  questions: Ref<Question[]>
   onCleared: () => void
 }
 

@@ -4,7 +4,6 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { addFavorite, removeFavorite, removeFavoriteByRecord } from '@/api/favorites'
-import { fetchPracticeSubmission, submitPracticePaper } from '@/api/practice'
 import { fetchPracticeContent, type PracticeTarget } from '@/api/practice-content'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -16,6 +15,7 @@ import PracticeSettingsPopup from '@/components/practice/PracticeSettingsPopup.v
 import { useMistakeSync } from '@/composables/useMistakeSync'
 import { usePracticeNavigation } from '@/composables/usePracticeNavigation'
 import { usePracticeRecord } from '@/composables/usePracticeRecord'
+import { usePracticeSubmission } from '@/composables/usePracticeSubmission'
 import { useQuestionFavorites } from '@/composables/useQuestionFavorites'
 import { useQuestionSwipe } from '@/composables/useQuestionSwipe'
 import { useAuthStore } from '@/stores/auth'
@@ -23,19 +23,17 @@ import { usePracticeSettingsStore } from '@/stores/practice-settings'
 import type {
   CollectionContext,
   CollectionGroupBy,
-  PracticeSource,
   PracticeAnswerRecord,
   PracticePaperItem,
-  PracticeRecord,
   PracticeRecordContext,
-  PracticeSubmission,
-  QuestionListItem,
+  PracticeSource,
+  Question,
 } from '@/types'
 import { resolvePracticeReturn, returnToPracticeList } from '@/utils/browse/navigation'
 import {
   formatSectionSelectionNotice,
-  preparePracticePaper,
   orderPracticePaper,
+  preparePracticePaper,
   summarizePracticeCompletion,
   type AnswerSheetGroup,
 } from '@/utils/practice/paper'
@@ -45,9 +43,7 @@ import {
   isAnswerCorrect,
   isChoiceQuestionType,
 } from '@/utils/practice/question'
-import { isPracticeRecordCurrent } from '@/utils/practice/record-control'
-import { preparePracticeSubmission, settlePracticeSubmission } from '@/utils/practice/submission'
-import { toSubmissionAnswers } from '@/utils/practice/submission-answers'
+import { createSessionGuard } from '@/utils/session-guard'
 
 const props = defineProps<{
   source: PracticeSource
@@ -74,31 +70,26 @@ type PaperLoadState = 'loading' | 'ready' | 'missing' | 'empty' | 'error'
 
 const settingsPopupOpen = ref(false)
 const answerSheetOpen = ref(false)
-const submitConfirmOpen = ref(false)
 const clearRecordConfirmOpen = ref(false)
-const submitting = ref(false)
 const canSubmit = ref(false)
-const submitError = ref('')
 const paperTitle = ref('')
 
-const currentQuestions = ref<QuestionListItem[]>([])
+const currentQuestions = ref<Question[]>([])
 const answerSheetGroups = ref<AnswerSheetGroup[]>([])
 const selectedOptionValues = ref<Set<string>>(new Set())
 const textAnswer = ref('')
-let loadSequence = 0
+const sessionGuard = createSessionGuard(() => auth.session?.token)
+let sessionEpoch = 0
 /** 加载时的原始题目数据（PracticePaperItem），供交卷本地快照使用 */
 const paperItemsById = ref<Map<string, PracticePaperItem>>(new Map())
 const paperLoadState = ref<PaperLoadState>('loading')
 /** 横滑舞台容器,用于测量宽度与绑定触摸事件 */
 const questionStage = ref<HTMLElement | null>(null)
 
-/** 悬浮层打开或试卷未就绪时,横滑与键盘切题一并挂起 */
-const navigationSuspended = () =>
-  paperLoadState.value !== 'ready' ||
-  answerSheetOpen.value ||
-  settingsPopupOpen.value ||
-  submitConfirmOpen.value ||
-  clearRecordConfirmOpen.value
+function invalidateSession() {
+  sessionEpoch++
+  sessionGuard.reset()
+}
 
 const {
   currentIndex,
@@ -119,6 +110,69 @@ const {
   questions: currentQuestions,
   onCleared: handleRecordCleared,
 })
+
+const currentQuestion = computed(() => currentQuestions.value[currentIndex.value])
+const currentPaperTitle = computed(() => paperTitle.value || '练习')
+const paperSubjectName = computed(() => {
+  const subjectName = route.query.subjectName
+  return typeof subjectName === 'string' ? subjectName : ''
+})
+const currentAnswerRecord = computed(() =>
+  currentQuestion.value ? answerRecords.value[currentQuestion.value.id] : undefined,
+)
+const answeredCount = computed(() => Object.keys(answerRecords.value).length)
+const completionSummary = computed(() =>
+  summarizePracticeCompletion(answerSheetGroups.value, answerRecords.value),
+)
+const remainingRequiredCount = computed(() => completionSummary.value.remainingRequiredCount)
+
+const {
+  submitConfirmOpen,
+  submitting,
+  submitError,
+  requestSubmitPaper,
+  confirmSubmitPaper,
+  maybeAutoSubmitOnComplete,
+  reconcilePendingSubmission,
+  resetSubmissionState,
+} = usePracticeSubmission({
+  canSubmit,
+  collectionMode,
+  paperId: () => practiceId.value,
+  subjectName: () => paperSubjectName.value,
+  userId: () => auth.session?.user.id,
+  questions: currentQuestions,
+  answerRecords,
+  remainingRequiredCount,
+  recordReady,
+  localRecord,
+  pendingSubmissionId,
+  autoSubmitAfterCompletion: () => practiceSettingsStore.settings.autoSubmitAfterCompletion,
+  captureSession: sessionGuard.captureWrite,
+  saveRecordNow,
+  onBeforeOpenConfirm: () => {
+    clearAutoAdvance()
+    answerSheetOpen.value = false
+  },
+  onSubmitted: async ({ paperId, submissionId, subjectName }) => {
+    await router.replace({
+      name: 'practice-result',
+      params: { paperId, submissionId },
+      query: {
+        subjectName: subjectName || undefined,
+        returnTo: resolvePracticeReturn(route.query, 'practice'),
+      },
+    })
+  },
+})
+
+/** 悬浮层打开或试卷未就绪时,横滑与键盘切题一并挂起 */
+const navigationSuspended = () =>
+  paperLoadState.value !== 'ready' ||
+  answerSheetOpen.value ||
+  settingsPopupOpen.value ||
+  submitConfirmOpen.value ||
+  clearRecordConfirmOpen.value
 
 const {
   dragOffset: swipeOffset,
@@ -144,12 +198,6 @@ const { clearAutoAdvance, scheduleAutoAdvance } = usePracticeNavigation({
   move: (direction) => moveQuestionBy(direction),
 })
 
-const currentQuestion = computed(() => currentQuestions.value[currentIndex.value])
-const currentPaperTitle = computed(() => paperTitle.value || '练习')
-const paperSubjectName = computed(() => {
-  const subjectName = route.query.subjectName
-  return typeof subjectName === 'string' ? subjectName : ''
-})
 /** 横滑舞台的相邻题:仅作拖拽预览,不可交互 */
 const prevQuestion = computed(() => currentQuestions.value[currentIndex.value - 1])
 const nextQuestion = computed(() => currentQuestions.value[currentIndex.value + 1])
@@ -160,7 +208,7 @@ const questionEnterClass = computed(() => {
 })
 
 /** 相邻题面板的作答回显:与当前题一致,取自已确认答案或未确认草稿 */
-function neighborPanelState(question: QuestionListItem) {
+function neighborPanelState(question: Question) {
   const record = answerRecords.value[question.id] ?? inputDrafts.value[question.id]
   return {
     selectedValues: new Set(record?.values ?? []),
@@ -168,14 +216,6 @@ function neighborPanelState(question: QuestionListItem) {
     answerRecord: answerRecords.value[question.id],
   }
 }
-const currentAnswerRecord = computed(() =>
-  currentQuestion.value ? answerRecords.value[currentQuestion.value.id] : undefined,
-)
-const answeredCount = computed(() => Object.keys(answerRecords.value).length)
-const completionSummary = computed(() =>
-  summarizePracticeCompletion(answerSheetGroups.value, answerRecords.value),
-)
-const remainingRequiredCount = computed(() => completionSummary.value.remainingRequiredCount)
 const sectionNoticeByQuestionId = computed(() => {
   const map = new Map<string, string>()
   for (const group of answerSheetGroups.value) {
@@ -201,7 +241,7 @@ const {
   questionId: () => currentQuestion.value?.id,
   collectionMode: () => collectionMode.value,
   context: collectionContext,
-  scopeKey: () => `${loadSequence}:${auth.session?.user.id ?? ''}`,
+  scopeKey: () => `${sessionEpoch}:${auth.session?.user.id ?? ''}`,
   add: addFavorite,
   remove: removeFavorite,
   removeById: removeFavoriteByRecord,
@@ -245,11 +285,7 @@ const correctCount = computed(() => {
   let count = 0
   for (const record of Object.values(answerRecords.value)) {
     const question = questionsById.value.get(record.questionId)
-    if (
-      question &&
-      isChoiceQuestionType(question.questionType) &&
-      isAnswerCorrect(record, question)
-    ) {
+    if (question && isChoiceQuestionType(question.type) && isAnswerCorrect(record, question)) {
       count++
     }
   }
@@ -261,7 +297,7 @@ const wrongCount = computed(
       const question = questionsById.value.get(record.questionId)
       return (
         question &&
-        isChoiceQuestionType(question.questionType) &&
+        isChoiceQuestionType(question.type) &&
         Boolean(question.correctAnswer) &&
         !isAnswerCorrect(record, question)
       )
@@ -284,7 +320,7 @@ function collectionContext(questionId: string): CollectionContext | null {
 
 const { syncOnAnswered } = useMistakeSync({
   context: collectionContext,
-  scopeKey: () => `${loadSequence}:${auth.session?.user.id ?? ''}`,
+  scopeKey: () => `${sessionEpoch}:${auth.session?.user.id ?? ''}`,
 })
 
 // 所有真实题集都有独立本地记录；收藏/错题练习不展示清除入口。
@@ -306,11 +342,11 @@ const clearRecordScope = computed(() =>
 
 async function requestClearRecord() {
   if (!canClearRecord.value || !hasLocalRecordProgress.value || submitting.value) return
-  const sequence = loadSequence
+  const isCurrent = sessionGuard.captureWrite()
   clearAutoAdvance()
   answerSheetOpen.value = false
   await nextTick()
-  if (sequence !== loadSequence) return
+  if (!isCurrent()) return
   clearRecordConfirmOpen.value = true
 }
 
@@ -318,12 +354,10 @@ async function requestClearRecord() {
 function handleRecordCleared() {
   clearAutoAdvance()
   // 失效正在进行的提交/恢复请求，不再让旧响应登记到新一轮作答。
-  loadSequence++
+  invalidateSession()
   resetSwipe()
-  submitConfirmOpen.value = false
+  resetSubmissionState()
   clearRecordConfirmOpen.value = false
-  submitting.value = false
-  submitError.value = ''
   answerSheetOpen.value = false
   syncCurrentInput()
 }
@@ -372,7 +406,7 @@ function toggleOption(optionValue: string) {
 
   const nextValues = new Set(selectedOptionValues.value)
 
-  if (currentQuestion.value?.questionType === 'multiple') {
+  if (currentQuestion.value?.type === 'multiple') {
     if (nextValues.has(optionValue)) {
       nextValues.delete(optionValue)
     } else {
@@ -385,7 +419,7 @@ function toggleOption(optionValue: string) {
 
   selectedOptionValues.value = nextValues
 
-  if (currentQuestion.value?.questionType !== 'multiple') {
+  if (currentQuestion.value?.type !== 'multiple') {
     void submitCurrentAnswer()
   } else {
     saveCurrentInput()
@@ -393,13 +427,13 @@ function toggleOption(optionValue: string) {
 }
 
 /** 选择题的作答文本取选项字母（判断题取中文文案，与答后反馈展示一致）；主观题取输入内容。 */
-function answerTextFor(question: QuestionListItem, values: string[]) {
+function answerTextFor(question: Question, values: string[]) {
   const options = getQuestionOptions(question)
-  const resolved = options.length > 0 ? options : getPreviewOptions(question.questionType)
+  const resolved = options.length > 0 ? options : getPreviewOptions(question.type)
   if (resolved.length === 0) return textAnswer.value.trim()
   return resolved
     .filter((option) => values.includes(option.value))
-    .map((option) => (question.questionType === 'judge' ? option.text : option.label))
+    .map((option) => (question.type === 'judge' ? option.text : option.label))
     .join('、')
 }
 
@@ -407,7 +441,7 @@ async function submitCurrentAnswer() {
   const question = currentQuestion.value
   if (!question || currentAnswerRecord.value) return
   const answeredIndex = currentIndex.value
-  const sequence = loadSequence
+  const isCurrent = sessionGuard.captureWrite()
 
   const values = [...selectedOptionValues.value]
   const record: PracticeAnswerRecord = {
@@ -425,149 +459,20 @@ async function submitCurrentAnswer() {
   pendingSubmissionId.value = ''
   saveRecordNow()
   void syncOnAnswered(question, record)
-  void maybeAutoSubmitOnComplete(sequence)
+  void maybeAutoSubmitOnComplete(isCurrent)
 
   // 仅「答对 + 开启自动切题」时前进
   if (
-    isChoiceQuestionType(question.questionType) &&
+    isChoiceQuestionType(question.type) &&
     isAnswerCorrect(record, question) &&
     practiceSettingsStore.settings.autoNext &&
-    sequence === loadSequence &&
+    isCurrent() &&
     currentIndex.value === answeredIndex &&
     !answerSheetOpen.value &&
     !settingsPopupOpen.value &&
     !submitConfirmOpen.value
   ) {
     scheduleAutoAdvance()
-  }
-}
-
-/** 答完必答题时按设置自动交卷;仅真实题集,收藏/错题纯刷题无交卷概念。 */
-async function maybeAutoSubmitOnComplete(sequence: number) {
-  if (!canSubmit.value || submitting.value || submitConfirmOpen.value) return
-  if (
-    !practiceSettingsStore.settings.autoSubmitAfterCompletion ||
-    sequence !== loadSequence ||
-    currentQuestions.value.length === 0 ||
-    remainingRequiredCount.value > 0
-  ) {
-    return
-  }
-  await confirmSubmitPaper()
-}
-
-async function requestSubmitPaper() {
-  if (!canSubmit.value) return
-  const sequence = loadSequence
-  clearAutoAdvance()
-  submitError.value = ''
-  answerSheetOpen.value = false
-  await nextTick()
-  if (sequence !== loadSequence) return
-  submitConfirmOpen.value = true
-}
-
-async function confirmSubmitPaper() {
-  if (!canSubmit.value || submitting.value) return
-
-  const paperIdParam = practiceId.value
-  saveRecordNow()
-  const record = localRecord.value
-  if (
-    typeof paperIdParam !== 'string' ||
-    !paperIdParam ||
-    !recordReady.value ||
-    !record ||
-    record.paperId !== paperIdParam ||
-    record.source !== 'practice' ||
-    auth.session?.user.id !== record.userId ||
-    currentQuestions.value.length === 0
-  ) {
-    submitError.value = '当前练习信息已失效，请返回后重新进入。'
-    return
-  }
-
-  const sequence = loadSequence
-  const subjectName = paperSubjectName.value
-  submitting.value = true
-  submitError.value = ''
-  try {
-    const plan = preparePracticeSubmission(
-      record,
-      toSubmissionAnswers(answerRecords.value, currentQuestions.value),
-    )
-    let submissionId: string
-    if (plan.kind === 'report') {
-      submissionId = plan.submissionId
-    } else {
-      localRecord.value = plan.record
-      pendingSubmissionId.value = plan.pending.submissionId
-      // 请求发出前保存幂等 ID 和固定快照，超时或刷新后可继续重试。
-      saveRecordNow()
-      const submission = await submitPracticePaper(paperIdParam, plan.pending.payload)
-      if (!isCurrentSubmissionContext(sequence, record)) return
-      saveRecordNow()
-      localRecord.value = settlePracticeSubmission(localRecord.value!, plan.record, submission)
-      pendingSubmissionId.value = localRecord.value.pendingSubmission?.submissionId ?? ''
-      saveRecordNow()
-      submissionId = submission.id
-    }
-
-    if (!isCurrentSubmissionContext(sequence, record)) return
-    submitConfirmOpen.value = false
-    await router.replace({
-      name: 'practice-result',
-      params: { paperId: paperIdParam, submissionId },
-      query: {
-        subjectName: subjectName || undefined,
-        returnTo: resolvePracticeReturn(route.query, 'practice'),
-      },
-    })
-  } catch (error) {
-    if (isCurrentSubmissionContext(sequence, record)) {
-      submitError.value = error instanceof Error ? error.message : '交卷失败，请重试。'
-    }
-  } finally {
-    if (sequence === loadSequence) submitting.value = false
-  }
-}
-
-function isCurrentSubmissionContext(sequence: number, record: PracticeRecord) {
-  return (
-    sequence === loadSequence &&
-    recordReady.value &&
-    practiceId.value === record.paperId &&
-    canSubmit.value &&
-    !collectionMode.value &&
-    isPracticeRecordCurrent(record) &&
-    auth.session?.user.id === record.userId &&
-    localRecord.value?.userId === record.userId &&
-    localRecord.value.paperId === record.paperId &&
-    localRecord.value.source === record.source
-  )
-}
-
-/** 超时请求可能已成功：后台核对元信息，不打断本地恢复、不自动跳报告。 */
-async function reconcilePendingSubmission(sequence: number, record: PracticeRecord) {
-  if (!canSubmit.value || record.source !== 'practice' || !record.pendingSubmission) return
-  let submission: PracticeSubmission
-  try {
-    submission = await fetchPracticeSubmission(
-      record.paperId,
-      record.pendingSubmission.submissionId,
-    )
-  } catch {
-    // 尚未提交或网络不可用，保留快照，下一次交卷使用同一个 ID 重试。
-    return
-  }
-  if (!isCurrentSubmissionContext(sequence, record)) return
-  saveRecordNow()
-  try {
-    localRecord.value = settlePracticeSubmission(localRecord.value!, record, submission)
-    pendingSubmissionId.value = localRecord.value.pendingSubmission?.submissionId ?? ''
-    saveRecordNow()
-  } catch {
-    // 不可信或不匹配的响应不能改变本地答案及待提交状态。
   }
 }
 
@@ -585,7 +490,7 @@ function exitPractice() {
 
 function handlePaperStateAction() {
   if (paperLoadState.value === 'error') {
-    loadPaperData()
+    void loadPaperData()
     return
   }
 
@@ -598,11 +503,10 @@ async function loadPaperData() {
   settingsPopupOpen.value = false
   saveRecordNow()
   resetRecordState()
-  const sequence = ++loadSequence
-  submitting.value = false
+  invalidateSession()
+  const { isCurrent } = sessionGuard.start()
+  resetSubmissionState()
   canSubmit.value = false
-  submitConfirmOpen.value = false
-  submitError.value = ''
   paperLoadState.value = 'loading'
   resetSwipe()
   currentQuestions.value = []
@@ -616,7 +520,6 @@ async function loadPaperData() {
 
   const paperIdParam = practiceId.value
   const userId = auth.session?.user.id
-  const sessionToken = auth.session?.token
   const source = props.source
   if (!userId || !auth.isAuthenticated || typeof paperIdParam !== 'string' || !paperIdParam) {
     paperLoadState.value = 'missing'
@@ -629,7 +532,7 @@ async function loadPaperData() {
         : { source, groupBy: props.groupBy!, groupId: props.groupId! }
     const settings = practiceSettingsStore.load(userId)
     const loaded = await fetchPracticeContent(target)
-    if (sequence !== loadSequence || sessionToken !== auth.session?.token) return
+    if (!isCurrent()) return
     const { paper } = loaded
     canSubmit.value = loaded.canSubmit
     paperTitle.value = paper.name
@@ -652,7 +555,7 @@ async function loadPaperData() {
       subjectCode: paper.subjectCode,
     }
     const hasSavedRecord = loadSavedRecord(context, fingerprints)
-    if (sequence !== loadSequence) return
+    if (!isCurrent()) return
     if (settings?.shuffleQuestions && localRecord.value) {
       const currentId = hasSavedRecord ? currentQuestions.value[currentIndex.value]?.id : undefined
       const ordered = orderPracticePaper(
@@ -674,10 +577,10 @@ async function loadPaperData() {
     markRecordReady()
     if (hasSavedRecord) {
       saveRecordNow()
-      if (localRecord.value) void reconcilePendingSubmission(sequence, localRecord.value)
+      if (localRecord.value) void reconcilePendingSubmission(localRecord.value)
     }
   } catch {
-    if (sequence !== loadSequence || sessionToken !== auth.session?.token) return
+    if (!isCurrent()) return
     currentQuestions.value = []
     answerSheetGroups.value = []
     paperLoadState.value = 'error'
@@ -685,12 +588,10 @@ async function loadPaperData() {
 }
 
 onMounted(() => {
-  loadPaperData()
+  void loadPaperData()
 })
 
-onBeforeUnmount(() => {
-  loadSequence++
-})
+onBeforeUnmount(invalidateSession)
 
 watch(
   () => currentQuestion.value?.id,
