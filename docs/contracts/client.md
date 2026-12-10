@@ -321,8 +321,8 @@ Neo 和 Desktop 的报考省份按此顺序展示：北京（`110000`）、上�
 
 ### 练习资源
 
-`GET /api/practice/resources?subjectCode=13811-test` 返回指定科目的启用模板及其题集，按 `sort` 升序、同序按 `id` 排列。
-科目必须启用且未删除（实践考核科目返回 `[]`）；对已启用的笔试科目，服务端默认始终返回固定四类训练槽位（`baseline` → `pastExams` → `mockExams` → `aiEnhance`），尚未落库或未配置题集的槽位以空占位 `list: []` 返回，仅后台显式将某槽位设为 `disabled` 时才省略。每条模板返回 `id`、`name`、`type`、`list`。
+`GET /api/practice/resources?subjectCode=13811-test` 返回指定科目的四类练习资源包及其题集，按固定顺序（`baseline` → `pastExams` → `mockExams` → `aiEnhance`）排列。
+科目必须启用且未删除（实践考核科目返回 `[]`）；服务端直接按 `papers.resourceType` 实时聚合各资源包并生成确定性 `id`（`pres` + 12 位 hex），尚无题集的资源包以空占位 `list: []` 返回。每条资源包返回 `id`、`name`、`type`、`list`。
 `type` 取 `baseline`、`mockExams`、`pastExams` 或 `aiEnhance`，供业务判断。Neo 使用 `name` 展示模板名称。
 模板下的题集沿用题集自身的分类。
 `list` 按管理端配置顺序返回仍可用的同科目公开题集，使用题集详情的基础字段（含 `questionCount`）；其中 `pastExams` 槽位不设 10 份数量上限，完整返回已挂载的 2020 年及以后全部可用真题（通常按考期倒序）。未编排或无可用题集时为 `[]`。
