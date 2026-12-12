@@ -1,22 +1,21 @@
 <script setup lang="ts">
 import { ChevronRight, Play, Sparkles } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue'
 
-import { fetchPracticeRecords } from '@/api/practice'
+import { loadRecentVolume } from '@/api/practice'
 import { fetchSubjectProfile } from '@/api/subject-profile'
-import SubjectEvaluationPopup from '@/components/subject-profile/SubjectEvaluationPopup.vue'
 import SubjectStatsStrip from '@/components/subject-profile/SubjectStatsStrip.vue'
-import { useLocalPracticeRecords } from '@/composables/useLocalPracticeRecords'
 import { useAuthStore } from '@/stores/auth'
+import { useSyncManifestStore } from '@/stores/sync-manifest'
 import type {
   GeneratedAiEnhancePaper,
   PracticeResource,
-  PracticeSubmissionSummary,
+  PracticeRecordSummary,
   UserSubjectEvaluation,
   UserSubjectProfile,
 } from '@/types'
 import { diffShanghaiCalendarDays } from '@/utils/date'
-import { formatProfileScore, summarizeRecentPracticeVolume } from '@/utils/home-stats'
+import { formatProfileScore } from '@/utils/home-stats'
 
 const props = withDefaults(
   defineProps<{
@@ -24,6 +23,7 @@ const props = withDefaults(
     subjectName?: string
     refreshKey?: number
     resources?: PracticeResource[]
+    records: PracticeRecordSummary[]
   }>(),
   {
     subjectName: '',
@@ -40,16 +40,11 @@ const emit = defineEmits<{
 }>()
 
 const auth = useAuthStore()
-const { records } = useLocalPracticeRecords()
-const profile = ref<UserSubjectProfile | null>(null)
-const profileCache = new Map<
-  string,
-  {
-    profile: UserSubjectProfile
-    recentVolume: { todayAnswered: number; weeklyAnswered: number } | null
-  }
->()
-let cachedToken: string | undefined
+const syncManifestStore = useSyncManifestStore()
+const SubjectEvaluationPopup = defineAsyncComponent(
+  () => import('@/components/subject-profile/SubjectEvaluationPopup.vue'),
+)
+const profile = shallowRef<UserSubjectProfile | null>(null)
 const loading = ref(false)
 const error = ref(false)
 const reloadTick = ref(0)
@@ -58,10 +53,8 @@ const recentVolume = ref<{
   weeklyAnswered: number
 } | null>(null)
 const evaluationPopupOpen = ref(false)
+const evaluationPopupMounted = ref(false)
 const popupInitialEvaluation = ref<UserSubjectEvaluation | null>(null)
-
-const MAX_RECORDS_PAGES = 5
-const RECORDS_PAGE_LIMIT = 50
 
 /** 首屏一键开练：优先续练当前科目最近未答完的题集，其次最近作答题集，否则打开首个可用题集。 */
 const quickStartTarget = computed(() => {
@@ -81,11 +74,11 @@ const quickStartTarget = computed(() => {
   let latestAnyPaperId: string | null = null
   let latestAnySavedAt = -1
 
-  for (const record of records.value) {
+  for (const record of props.records) {
     if (record.source !== 'practice') continue
     const total = paperMap.get(record.paperId)
     if (total === undefined) continue
-    const answered = Object.keys(record.answers).length
+    const answered = record.answeredCount
     if (answered === 0) continue
 
     if (
@@ -108,24 +101,9 @@ const quickStartTarget = computed(() => {
   return { paperId: paperList[0]!.id, label: '开始刷题' }
 })
 
-async function loadRecentVolume(subjectCode: string, signal: AbortSignal) {
-  const collected: PracticeSubmissionSummary[] = []
-  for (let page = 1; page <= MAX_RECORDS_PAGES; page++) {
-    const res = await fetchPracticeRecords({ subjectCode, page, limit: RECORDS_PAGE_LIMIT }, signal)
-    if (signal.aborted) return null
-    collected.push(...res.items)
-    if (res.items.length < RECORDS_PAGE_LIMIT || collected.length >= res.total) break
-    const oldest = res.items[res.items.length - 1]
-    if (!oldest) break
-    const oldestDate = new Date(oldest.createdAt)
-    if (Number.isNaN(oldestDate.getTime())) break
-    if (diffShanghaiCalendarDays(oldestDate) >= 7) break
-  }
-  return summarizeRecentPracticeVolume(collected)
-}
-
 function openDetails() {
   popupInitialEvaluation.value = null
+  evaluationPopupMounted.value = true
   evaluationPopupOpen.value = true
 }
 
@@ -141,12 +119,8 @@ function handleAiGenerated(paper: GeneratedAiEnhancePaper) {
 
 watch(
   [() => props.subjectCode, () => auth.session?.token, () => props.refreshKey, reloadTick],
-  async ([code, token], _, onCleanup) => {
+  async ([code, token, refreshKey, reload], previous, onCleanup) => {
     error.value = false
-    if (token !== cachedToken) {
-      cachedToken = token
-      profileCache.clear()
-    }
     if (!token || !code) {
       profile.value = null
       recentVolume.value = null
@@ -156,13 +130,21 @@ watch(
     }
     const controller = new AbortController()
     onCleanup(() => controller.abort())
-    // 命中同会话科目缓存时直接展示并后台静默刷新，切科零闪屏；首次冷加载显示骨架
-    const cached = profileCache.get(code)
-    if (cached) {
+    // 短时间内切回已加载科目复用快照；过期时保留已知数据并后台刷新。
+    const snapshot = syncManifestStore.homeSnapshot(code)
+    const force = previous.length > 0 && (refreshKey !== previous[2] || reload !== previous[3])
+    const cached = snapshot.profile
+    if (force) delete snapshot.profile
+    const sameDay =
+      cached?.loadedAt != null && diffShanghaiCalendarDays(new Date(cached.loadedAt)) === 0
+    if (cached && !force) {
       profile.value = cached.profile
-      recentVolume.value = cached.recentVolume
+      recentVolume.value = sameDay ? cached.recentVolume : null
       loading.value = false
       emit('profile-loaded', cached.profile)
+      if (Date.now() - cached.loadedAt < 30_000 && sameDay) {
+        return
+      }
     } else {
       profile.value = null
       recentVolume.value = null
@@ -170,29 +152,32 @@ watch(
       emit('profile-loaded', null)
     }
 
-    const [profileResult, volumeResult] = await Promise.allSettled([
-      fetchSubjectProfile(code, controller.signal),
-      loadRecentVolume(code, controller.signal),
-    ])
-    if (controller.signal.aborted) return
-
-    if (profileResult.status === 'fulfilled') {
-      const nextVolume =
-        volumeResult.status === 'fulfilled' ? volumeResult.value : (cached?.recentVolume ?? null)
-      profile.value = profileResult.value
-      recentVolume.value = nextVolume
-      profileCache.set(code, { profile: profileResult.value, recentVolume: nextVolume })
-      emit('profile-loaded', profileResult.value)
-    } else {
+    const { signal } = controller
+    let nextProfile: UserSubjectProfile
+    try {
+      nextProfile = await fetchSubjectProfile(code, signal)
+    } catch {
+      if (signal.aborted) return
+      loading.value = false
       error.value = true
       if (!profile.value) emit('profile-loaded', null)
+      return
     }
-
-    if (profileResult.status !== 'fulfilled') {
-      recentVolume.value = volumeResult.status === 'fulfilled' ? volumeResult.value : null
-    }
-
+    if (signal.aborted) return
+    profile.value = nextProfile
     loading.value = false
+    emit('profile-loaded', nextProfile)
+
+    // 画像先展示，旧服务端的历史分页不阻塞分数与开练入口。
+    const volume = await loadRecentVolume(nextProfile, signal).catch(() => null)
+    if (signal.aborted) return
+    recentVolume.value = volume ?? recentVolume.value
+    if (!volume) return
+    snapshot.profile = {
+      profile: nextProfile,
+      recentVolume: volume,
+      loadedAt: Date.now(),
+    }
   },
   { immediate: true },
 )
@@ -317,6 +302,7 @@ watch(
     </template>
 
     <SubjectEvaluationPopup
+      v-if="evaluationPopupMounted"
       v-model="evaluationPopupOpen"
       :subject-code="subjectCode"
       :subject-name="subjectName || profile?.subjectName"

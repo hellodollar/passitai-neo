@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Bookmark, CircleAlert, ClipboardList, Grid2X2, Settings2 } from '@lucide/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { addFavorite, removeFavorite, removeFavoriteByRecord } from '@/api/favorites'
@@ -74,14 +74,14 @@ const clearRecordConfirmOpen = ref(false)
 const canSubmit = ref(false)
 const paperTitle = ref('')
 
-const currentQuestions = ref<Question[]>([])
-const answerSheetGroups = ref<AnswerSheetGroup[]>([])
+const currentQuestions = shallowRef<Question[]>([])
+const answerSheetGroups = shallowRef<AnswerSheetGroup[]>([])
 const selectedOptionValues = ref<Set<string>>(new Set())
 const textAnswer = ref('')
 const sessionGuard = createSessionGuard(() => auth.session?.token)
 let sessionEpoch = 0
 /** 加载时的原始题目数据（PracticePaperItem），供交卷本地快照使用 */
-const paperItemsById = ref<Map<string, PracticePaperItem>>(new Map())
+const paperItemsById = shallowRef<Map<string, PracticePaperItem>>(new Map())
 const paperLoadState = ref<PaperLoadState>('loading')
 /** 横滑舞台容器,用于测量宽度与绑定触摸事件 */
 const questionStage = ref<HTMLElement | null>(null)

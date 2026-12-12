@@ -229,3 +229,13 @@ test('同页保存/清理和跨标签 storage 事件通知进度订阅；解绑�
   window.dispatchEvent(Object.assign(new Event('storage'), { key: null }))
   assert.equal(changes, 4)
 })
+
+test('列表仅保留进度摘要，排除草稿、损坏的答案和其他账号', () => {
+  const record = makeRecord()
+  record.answers.invalid = answer
+  storage.setItem(recordKey(), JSON.stringify(record))
+  writePracticeRecord(makeRecord({ ...context, userId: 'other' }))
+  assert.deepEqual(listPracticeRecords(context.userId), [
+    { source: 'practice', paperId: context.paperId, answeredCount: 1, savedAt: record.savedAt },
+  ])
+})

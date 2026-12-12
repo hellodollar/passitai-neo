@@ -1,7 +1,7 @@
 import { getActivePinia } from 'pinia'
 
 import { request } from '@/api/http'
-import { useSyncManifestStore } from '@/stores/sync-manifest'
+import { captureHomeUpdate, useSyncManifestStore } from '@/stores/sync-manifest'
 import type {
   PaginationResult,
   PaperDetail,
@@ -10,7 +10,10 @@ import type {
   PracticeSubmissionSummary,
   SubjectiveSelfGradeBody,
   SubmitPracticePaperBody,
+  UserSubjectProfile,
 } from '@/types'
+import { diffShanghaiCalendarDays } from '@/utils/date'
+import { summarizeRecentPracticeVolume } from '@/utils/home-stats'
 
 /** 文档:GET /api/practice/resources?subjectCode= */
 export function fetchPracticeResources(subjectCode: string, signal?: AbortSignal) {
@@ -24,28 +27,39 @@ export async function fetchPaper(
 ): Promise<PaperDetail> {
   const pinia = !options.bypassCache ? getActivePinia() : undefined
   const syncStore = pinia ? useSyncManifestStore(pinia) : null
-  const cached = syncStore?.getCachedPaper(paperId)
-  if (cached) return cached
-  const paper = await request<PaperDetail>(`/practice/papers/${encodeURIComponent(paperId)}`)
-  syncStore?.setCachedPaper(paper)
-  return paper
+  const fetchDetail = () => request<PaperDetail>(`/practice/papers/${encodeURIComponent(paperId)}`)
+  return syncStore ? syncStore.loadPaper(paperId, fetchDetail) : fetchDetail()
 }
 
 /** 文档:POST /api/practice/papers/:paperId/submissions */
-export function submitPracticePaper(paperId: string, payload: SubmitPracticePaperBody) {
-  return request<PracticeSubmission>(
+export async function submitPracticePaper(paperId: string, payload: SubmitPracticePaperBody) {
+  const currentStore = captureHomeUpdate()
+  const submission = await request<PracticeSubmission>(
     `/practice/papers/${encodeURIComponent(paperId)}/submissions`,
     {
       method: 'POST',
       body: payload,
     },
   )
+  const store = currentStore()
+  if (store) {
+    store.invalidateProfile(submission.subjectCode)
+    if (submission.paperId === paperId && submission.id === payload.submissionId) {
+      store.rememberSubmission(submission)
+    }
+  }
+  return submission
 }
 
 /** 文档:GET /api/practice/papers/:paperId/submissions/:submissionId */
-export function fetchPracticeSubmission(paperId: string, submissionId: string) {
+export function fetchPracticeSubmission(
+  paperId: string,
+  submissionId: string,
+  signal?: AbortSignal,
+) {
   return request<PracticeSubmission>(
     `/practice/papers/${encodeURIComponent(paperId)}/submissions/${encodeURIComponent(submissionId)}`,
+    { signal },
   )
 }
 
@@ -60,17 +74,55 @@ export function fetchPracticeRecords(
   })
 }
 
+/** 优先使用画像内的上海自然日统计。旧接口仅在近七天有交卷时查询明细。 */
+export async function loadRecentVolume(
+  profile: Pick<
+    UserSubjectProfile,
+    'subjectCode' | 'recentVolume' | 'practiceCount' | 'sourcePracticeAt'
+  >,
+  signal: AbortSignal,
+) {
+  const { recentVolume, practiceCount, sourcePracticeAt, subjectCode } = profile
+  if (recentVolume) return recentVolume
+  const now = new Date()
+  const latest = sourcePracticeAt ? new Date(sourcePracticeAt) : null
+  if (
+    practiceCount === 0 ||
+    (latest && Number.isFinite(latest.getTime()) && diffShanghaiCalendarDays(latest, now) >= 7)
+  ) {
+    return { todayAnswered: 0, weeklyAnswered: 0 }
+  }
+
+  const limit = 50
+  const collected: PracticeSubmissionSummary[] = []
+  for (let page = 1; page <= 5; page++) {
+    if (signal.aborted) return null
+    const { items, total } = await fetchPracticeRecords({ subjectCode, page, limit }, signal)
+    if (signal.aborted) return null
+    collected.push(...items)
+    if (items.length < limit || collected.length >= total) break
+    const oldest = new Date(items[items.length - 1]!.createdAt)
+    if (Number.isFinite(oldest.getTime()) && diffShanghaiCalendarDays(oldest, now) >= 7) break
+    // 已达到旧接口的读取上限，不能把部分统计当作完整结果。
+    if (page === 5) return null
+  }
+  return summarizeRecentPracticeVolume(collected, now)
+}
+
 /** 文档:PUT /api/practice/papers/:paperId/submissions/:submissionId/subjective-self-grade */
-export function submitSubjectiveSelfGrade(
+export async function submitSubjectiveSelfGrade(
   paperId: string,
   submissionId: string,
   payload: SubjectiveSelfGradeBody,
 ) {
-  return request<PracticeSubmission>(
+  const currentStore = captureHomeUpdate()
+  const updated = await request<PracticeSubmission>(
     `/practice/papers/${encodeURIComponent(paperId)}/submissions/${encodeURIComponent(submissionId)}/subjective-self-grade`,
     {
       method: 'PUT',
       body: payload,
     },
   )
+  currentStore()?.invalidateProfile(updated.subjectCode)
+  return updated
 }

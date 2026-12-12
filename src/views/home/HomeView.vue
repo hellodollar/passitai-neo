@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Bell, CircleAlert, EyeOff, GraduationCap, SlidersHorizontal } from '@lucide/vue'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -8,12 +8,11 @@ import LogoPassitai from '@/components/common/LogoPassitai.vue'
 import PageContainer from '@/components/common/PageContainer.vue'
 import PagePlaceholder from '@/components/common/PagePlaceholder.vue'
 import ExamPlanCard from '@/components/exam-plan/ExamPlanCard.vue'
-import ExamPlanPopup from '@/components/exam-plan/ExamPlanPopup.vue'
-import ExamPlanSubjectsPopup from '@/components/exam-plan/ExamPlanSubjectsPopup.vue'
 import HomePracticeResources from '@/components/home/HomePracticeResources.vue'
 import NotificationStrip from '@/components/home/NotificationStrip.vue'
 import SubjectProfileCard from '@/components/subject-profile/SubjectProfileCard.vue'
 import { useBrowseScroll } from '@/composables/useBrowseScroll'
+import { useLocalPracticeRecords } from '@/composables/useLocalPracticeRecords'
 import type { PracticeResourceType } from '@/generated/practice-resource-values'
 import { useAuthStore } from '@/stores/auth'
 import { useExamPlanStore } from '@/stores/exam-plan'
@@ -23,6 +22,10 @@ import type { ExamPlan, Paper, PracticeResource, UserSubjectProfile } from '@/ty
 import { parseHomeSelection, readBrowseState, writeBrowseState } from '@/utils/browse/state'
 
 const router = useRouter()
+const ExamPlanPopup = defineAsyncComponent(() => import('@/components/exam-plan/ExamPlanPopup.vue'))
+const ExamPlanSubjectsPopup = defineAsyncComponent(
+  () => import('@/components/exam-plan/ExamPlanSubjectsPopup.vue'),
+)
 const route = useRoute()
 const notifications = useNotificationsStore()
 const auth = useAuthStore()
@@ -33,15 +36,32 @@ const browseScroll = useBrowseScroll(
 )
 const initialBrowse = readBrowseState(auth.session?.user.id ?? '', 'home')
 const initialSelection = parseHomeSelection(route.query, initialBrowse)
+const { records: localPracticeRecords } = useLocalPracticeRecords()
 
 const subjectManagerOpen = ref(false)
 const examPlanPopupOpen = ref(false)
-const activeSubjectProfile = ref<UserSubjectProfile | null>(null)
-const activeResources = ref<PracticeResource[]>([])
+const subjectManagerMounted = ref(false)
+const examPlanPopupMounted = ref(false)
+watch(subjectManagerOpen, (open) => {
+  if (open) subjectManagerMounted.value = true
+})
+watch(examPlanPopupOpen, (open) => {
+  if (open) examPlanPopupMounted.value = true
+})
+const activeSubjectProfile = shallowRef<UserSubjectProfile | null>(null)
+const activeResources = shallowRef<PracticeResource[]>([])
 const profileRefreshKey = ref(0)
 const resourcesRefreshKey = ref(0)
 // 考试计划从共享状态读取，首次加载时显示占位。
 const examPlanStore = useExamPlanStore()
+if (
+  auth.isAuthenticated &&
+  !examPlanStore.isLoaded &&
+  !examPlanStore.isLoading &&
+  !examPlanStore.error
+) {
+  void examPlanStore.load()
+}
 const examPlan = computed<ExamPlan | null>(() => examPlanStore.plan)
 const examPlanLoading = computed(
   () => !examPlanStore.isLoaded && (examPlanStore.isLoading || !examPlanStore.error),
@@ -180,10 +200,6 @@ function openPaper(paper: Paper) {
   openPaperById(paper.id)
 }
 
-onMounted(() => {
-  if (auth.isAuthenticated) void examPlanStore.load()
-})
-
 watch([() => route.query.subjectCode, () => route.query.resourceType], () => {
   if (route.name !== 'home') return
   const selection = parseHomeSelection(
@@ -229,7 +245,8 @@ async function syncPlanManifest() {
   const writtenCodes = examPlanSubjects.value
     .filter((subject) => subject.examType === 'written')
     .map((subject) => subject.code)
-  const result = await syncManifestStore.sync(writtenCodes)
+  if (!writtenCodes.length) return
+  const result = await syncManifestStore.syncHome(writtenCodes)
   if (!result || result.notModified) return
   if (result.diff.catalogChanged) void examPlanStore.load(true)
   const currentCode = activeSubject.value?.code
@@ -507,6 +524,7 @@ watch(
                 :subject-name="activeSubject.name"
                 :refresh-key="profileRefreshKey"
                 :resources="activeResources"
+                :records="localPracticeRecords"
                 @open-paper="openPaperById"
                 @open-mistakes="router.push({ name: 'mistakes' })"
                 @ai-generated="resourcesRefreshKey++"
@@ -518,6 +536,7 @@ watch(
                 :exam-type="activeSubject.examType"
                 :resource-type="activeResourceType"
                 :refresh-key="resourcesRefreshKey"
+                :records="localPracticeRecords"
                 :training-progress="
                   activeSubject.examType === 'practical' ||
                   activeSubjectProfile?.subjectCode !== activeSubject.code
@@ -536,6 +555,7 @@ watch(
         </template>
 
         <ExamPlanSubjectsPopup
+          v-if="subjectManagerMounted"
           v-model="subjectManagerOpen"
           :subjects="orderedSubjects"
           :active-subject-code="activeSubject?.code"
@@ -545,7 +565,7 @@ watch(
           @move="moveSubject"
         />
 
-        <ExamPlanPopup v-model="examPlanPopupOpen" />
+        <ExamPlanPopup v-if="examPlanPopupMounted" v-model="examPlanPopupOpen" />
       </section>
     </PageContainer>
   </div>

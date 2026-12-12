@@ -63,6 +63,7 @@ export type {
   PracticeRecordContext,
   PracticeRecordIdentity,
   PracticeRecordProgress,
+  PracticeRecordSummary,
 } from './practice-record'
 export type {
   EvaluateUserSubjectBody,

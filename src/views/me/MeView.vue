@@ -13,16 +13,14 @@ import {
   UserRound,
 } from '@lucide/vue'
 import type { LucideIcon } from '@lucide/vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import BasePopup from '@/components/common/BasePopup.vue'
 import PageContainer from '@/components/common/PageContainer.vue'
-import ExamPlanPopup from '@/components/exam-plan/ExamPlanPopup.vue'
 import AppearancePopup from '@/components/me/AppearancePopup.vue'
 import ChangeEmailDialog from '@/components/me/ChangeEmailDialog.vue'
 import ChangePasswordDialog from '@/components/me/ChangePasswordDialog.vue'
-import DataCleanupPopup from '@/components/me/DataCleanupPopup.vue'
 import NotificationSettingsPopup from '@/components/me/NotificationSettingsPopup.vue'
 import PracticeSettingsPopup from '@/components/practice/PracticeSettingsPopup.vue'
 import { useAppearance } from '@/composables/useAppearance'
@@ -41,14 +39,18 @@ const practiceSettingsStore = usePracticeSettingsStore()
 const { records: localPracticeRecords } = useLocalPracticeRecords()
 const { appearanceLabel } = useAppearance()
 const router = useRouter()
+const ExamPlanPopup = defineAsyncComponent(() => import('@/components/exam-plan/ExamPlanPopup.vue'))
+const DataCleanupPopup = defineAsyncComponent(() => import('@/components/me/DataCleanupPopup.vue'))
 const signingOut = ref(false)
 const accountPopupOpen = ref(false)
 const passwordDialogOpen = ref(false)
 const emailDialogOpen = ref(false)
 const examPlanPopupOpen = ref(false)
+const examPlanPopupMounted = ref(false)
 const practiceSettingsPopupOpen = ref(false)
 const notificationSettingsOpen = ref(false)
 const cleanupPopupOpen = ref(false)
+const cleanupPopupMounted = ref(false)
 const appearancePopupOpen = ref(false)
 
 type RowAction =
@@ -158,6 +160,7 @@ function openRowAction(action: RowAction) {
   } else if (action === 'notification') {
     notificationSettingsOpen.value = true
   } else if (action === 'cleanup') {
+    cleanupPopupMounted.value = true
     cleanupPopupOpen.value = true
   } else if (action === 'appearance') {
     appearancePopupOpen.value = true
@@ -165,6 +168,7 @@ function openRowAction(action: RowAction) {
     accountPopupOpen.value = true
   } else if (action === 'exam-plan') {
     if (examPlanStore.error) void examPlanStore.load()
+    examPlanPopupMounted.value = true
     examPlanPopupOpen.value = true
   } else if (action === 'practice') {
     practiceSettingsPopupOpen.value = true
@@ -204,6 +208,7 @@ watch(
     if (token) {
       practiceSettingsStore.load(auth.session?.user.id ?? '')
       void examPlanStore.load()
+      void notificationSettingsStore.load()
     }
   },
   { immediate: true },
@@ -350,11 +355,11 @@ watch(
 
         <ChangeEmailDialog v-model="emailDialogOpen" />
 
-        <ExamPlanPopup v-model="examPlanPopupOpen" />
+        <ExamPlanPopup v-if="examPlanPopupMounted" v-model="examPlanPopupOpen" />
         <PracticeSettingsPopup v-model="practiceSettingsPopupOpen" show-mistake-settings />
         <NotificationSettingsPopup v-model="notificationSettingsOpen" />
         <AppearancePopup v-model="appearancePopupOpen" />
-        <DataCleanupPopup v-model="cleanupPopupOpen" />
+        <DataCleanupPopup v-if="cleanupPopupMounted" v-model="cleanupPopupOpen" />
       </section>
     </PageContainer>
   </div>

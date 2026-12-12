@@ -1,0 +1,123 @@
+diff --git a/src/domains/assessment/store.ts b/src/domains/assessment/store.ts
+--- a/src/domains/assessment/store.ts
++++ b/src/domains/assessment/store.ts
+@@ -146,6 +146,16 @@
+ 
+ async function loadProfileState(env: Env, userId: string, subjectCode: string) {
+   const db = getDb(env)
++  // 上海自然日边界转为 UTC，与 createdAt 的 ISO 字符串直接比较。
++  const day = 86_400_000
++  const offset = 8 * 3_600_000
++  const today = Math.floor((Date.now() + offset) / day) * day - offset
++  const tomorrow = new Date(today + day).toISOString()
++  const answeredSince = (start: number) => sql<number>`coalesce(sum(
++    case when ${userPracticeRecords.createdAt} >= ${new Date(start).toISOString()}
++      and ${userPracticeRecords.createdAt} < ${tomorrow}
++      then ${userPracticeRecords.answeredCount} else 0 end
++  ), 0)`
+   const [profileRows, practiceRows, mistakeRows, subjectProfileRows, resourceRows, privatePaperRows] = await db.batch([
+     db.select().from(userSubjectProfiles).where(and(
+       eq(userSubjectProfiles.userId, userId),
+@@ -153,6 +163,8 @@
+     )),
+     db.select({
+       practiceCount: sql<number>`count(*)`,
++      todayAnswered: answeredSince(today).as('todayAnswered'),
++      weeklyAnswered: answeredSince(today - 6 * day).as('weeklyAnswered'),
+       latestPracticeAt: sql<string | null>`max(coalesce(${userPracticeRecords.updatedAt}, ${userPracticeRecords.createdAt}))`,
+       latestCreatedAt: sql<string | null>`max(${userPracticeRecords.createdAt})`,
+     }).from(userPracticeRecords).where(and(
+@@ -203,6 +215,10 @@
+ 
+   return {
+     existing: profileRows[0] as UserSubjectProfileRow | undefined,
++    recentVolume: {
++      todayAnswered: practice?.todayAnswered ?? 0,
++      weeklyAnswered: practice?.weeklyAnswered ?? 0,
++    },
+     watermark: {
+       practiceCount: practice?.practiceCount ?? 0,
+       latestPracticeAt: practice?.latestCreatedAt ?? null,
+@@ -291,7 +307,7 @@
+   if (!subject) return { ok: false as const, status: 404 as const, message: '科目不存在' }
+ 
+   const db = getDb(env)
+-  const { existing, watermark } = await loadProfileState(env, userId, subjectCode)
++  const { existing, watermark, recentVolume } = await loadProfileState(env, userId, subjectCode)
+ 
+   let profile: UserSubjectProfileRow
+   if (isProfileStale(existing, watermark)) {
+@@ -316,7 +332,7 @@
+ 
+   return {
+     ok: true as const,
+-    data: toClientProfileDto(profile, subject.name, latestEvaluation),
++    data: { ...toClientProfileDto(profile, subject.name, latestEvaluation), recentVolume },
+   }
+ }
+ 
+diff --git a/src/client/services/question-bank/practice-resource.ts b/src/client/services/question-bank/practice-resource.ts
+--- a/src/client/services/question-bank/practice-resource.ts
++++ b/src/client/services/question-bank/practice-resource.ts
+@@ -28,8 +28,9 @@
+       .filter(section => section.questionType !== QuestionType.Unsupported)
+       .reduce((sum, section) => sum + section.questionIds.length, 0)
+     if (!questionCount) return null
+-    const { sections: _sections, ...paper } = row
+-    return { ...paper, questionCount }
++    // 仅返回列表契约字段，归属和资源分类只用于服务端分组。
++    const { id, subjectCode, name, type, paperMode, createdAt, sourceType } = row
++    return { id, subjectCode, name, type, paperMode, createdAt, sourceType, questionCount }
+   } catch {
+     return null
+   }
+diff --git a/docs/contracts/client.md b/docs/contracts/client.md
+--- a/docs/contracts/client.md
++++ b/docs/contracts/client.md
+@@ -325,7 +325,7 @@
+ 科目必须启用且未删除（实践考核科目返回 `[]`）；服务端直接按 `papers.resourceType` 实时聚合各资源包并生成确定性 `id`（`pres` + 12 位 hex），尚无题集的资源包以空占位 `list: []` 返回。每条资源包返回 `id`、`name`、`type`、`list`。
+ `type` 取 `baseline`、`mockExams`、`pastExams` 或 `aiEnhance`，供业务判断。Neo 使用 `name` 展示模板名称。
+ 模板下的题集沿用题集自身的分类。
+-`list` 按管理端配置顺序返回仍可用的同科目公开题集，使用题集详情的基础字段（含 `questionCount`）；其中 `pastExams` 槽位不设 10 份数量上限，完整返回已挂载的 2020 年及以后全部可用真题（通常按考期倒序）。未编排或无可用题集时为 `[]`。
++`list` 按管理端配置顺序返回仍可用的同科目公开题集，每项仅含 `id`、`subjectCode`、`name`、`type`、`paperMode`、`createdAt`、`sourceType` 与 `questionCount`；其中 `pastExams` 槽位不设 10 份数量上限，完整返回已挂载的 2020 年及以后全部可用真题（通常按考期倒序）。未编排或无可用题集时为 `[]`。
+ `aiEnhance` 槽位会自动并入当前用户在该科目下的启用私有 AI 补强题集（`papers.ownerId = userId` 且 `sourceType = 'ai'`，按创建时间倒序置于列表前列）。
+ 接口仅返回题集列表，不返回题目答案。旧 `/api/practice/templates` 已移除。
+ 
+@@ -440,6 +440,8 @@
+   id: string // usp + 12 位 hex
+   subjectCode: string
+   subjectName: string
++  // 按上海自然日汇总当前用户本科目未删除交卷的 answeredCount，近 7 日含今天，空集返回零
++  recentVolume: { todayAnswered: number; weeklyAnswered: number }
+   practiceCount: number
+   answeredQuestions: number
+   objectiveAnswered: number
+diff --git a/tests/test-user-subject-profile.mjs b/tests/test-user-subject-profile.mjs
+--- a/tests/test-user-subject-profile.mjs
++++ b/tests/test-user-subject-profile.mjs
+@@ -126,6 +126,7 @@
+   assert.match(first.data.id, /^usp[0-9a-f]{12}$/)
+   assert.equal(first.data.subjectCode, SUBJECT_CODE)
+   assert.equal(first.data.practiceCount, 0)
++  assert.deepEqual(first.data.recentVolume, { todayAnswered: 0, weeklyAnswered: 0 })
+   assert.equal(first.data.latestEvaluationId, null)
+   assert.equal(first.data.latestEvaluation, null)
+ 
+@@ -253,6 +254,7 @@
+     }, userToken, 201)
+   }
+   const halfProfile = await call('GET', `/api/subjects/${SUBJECT_CODE}/profile`)
++  assert.deepEqual(halfProfile.data.recentVolume, { todayAnswered: 9, weeklyAnswered: 9 })
+   assert.equal(halfProfile.data.trainingProgress.baseline.papers[0].completedRounds, 0)
+   assert.equal(halfProfile.data.trainingProgress.baseline.papers[0].currentRoundCoverage, 0.5)
+   assert.equal(halfProfile.data.trainingProgress.baseline.papers[0].rawScore, 50)
+@@ -395,6 +397,9 @@
+   const topResources = await call('GET', `/api/practice/resources?subjectCode=${CLEAN_SUBJECT_CODE}`, undefined, topUserToken, 200)
+   const topAiSlot = topResources.data.find(item => item.type === 'aiEnhance')
+   assert.ok(topAiSlot)
++  assert.deepEqual(Object.keys(topAiSlot.list[0]).sort(), [
++    'createdAt', 'id', 'name', 'paperMode', 'questionCount', 'sourceType', 'subjectCode', 'type',
++  ])
+   assert.deepEqual(topAiSlot.list.map(p => p.id), ['pap200000000006'])
+   const otherResources = await call('GET', `/api/practice/resources?subjectCode=${CLEAN_SUBJECT_CODE}`, undefined, otherUserToken, 200)
+   const otherAiSlot = otherResources.data.find(item => item.type === 'aiEnhance')

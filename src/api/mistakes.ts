@@ -1,4 +1,5 @@
 import { request } from '@/api/http'
+import { captureHomeUpdate } from '@/stores/sync-manifest'
 import type {
   CollectionAggregate,
   CollectionContext,
@@ -12,24 +13,33 @@ export function fetchMistakeGroups(params: CollectionQuery = {}) {
 }
 
 /** 文档:POST /api/mistakes，body 三元组，幂等 */
-export function addMistake(payload: CollectionContext) {
-  return request<null>('/mistakes', {
+export async function addMistake(payload: CollectionContext) {
+  const currentStore = captureHomeUpdate()
+  const result = await request<null>('/mistakes', {
     method: 'POST',
     body: payload,
   })
+  currentStore()?.invalidateProfile(payload.subjectCode)
+  return result
 }
 
 /** 文档:DELETE /api/mistakes，body 三元组，答对自动移除错题（幂等） */
-export function removeMistakeByContext(payload: CollectionContext) {
-  return request<null>('/mistakes', {
+export async function removeMistakeByContext(payload: CollectionContext) {
+  const currentStore = captureHomeUpdate()
+  const result = await request<null>('/mistakes', {
     method: 'DELETE',
     body: payload,
   })
+  currentStore()?.invalidateProfile(payload.subjectCode)
+  return result
 }
 
 /** 文档:DELETE /api/mistakes/all，清空错题 */
-export function clearMistakes() {
-  return request<null>('/mistakes/all', { method: 'DELETE' })
+export async function clearMistakes() {
+  const currentStore = captureHomeUpdate()
+  const result = await request<null>('/mistakes/all', { method: 'DELETE' })
+  currentStore()?.invalidateProfile()
+  return result
 }
 
 /** 文档:GET /api/mistakes/practice?subjectCode= 或 ?paperId= */

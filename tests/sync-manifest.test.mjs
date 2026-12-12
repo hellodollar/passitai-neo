@@ -243,3 +243,123 @@ test('diffSyncManifest 首次同步不产生变更，后续精准识别目录、
     removedPaperIds: [],
   })
 })
+
+test('相同科目清单并发合并，切换科目取消旧请求并忽略迟到响应', async () => {
+  const store = useSyncManifestStore()
+  const requests = []
+  globalThis.fetch = (_url, options) =>
+    new Promise((resolve) => {
+      requests.push({ signal: options.signal, resolve })
+    })
+  const first = store.sync(['15043'])
+  const same = store.sync([' 15043 ', '15043'])
+  assert.equal(requests.length, 1)
+  const next = store.sync(['13811'])
+  assert.equal(requests[0].signal.aborted, true)
+  requests[1].resolve(Response.json({ ok: true, data: manifestFixture({ subjects: [] }) }))
+  await next
+  requests[0].resolve(Response.json({ ok: true, data: manifestFixture() }))
+  assert.deepEqual(await Promise.all([first, same]), [null, null])
+  assert.equal(store.manifest.subjects.length, 0)
+  assert.equal(store.error, null)
+  assert.equal(store.isLoading, false)
+})
+
+test('并发题集只下载一次，清单版本变化后旧详情不能污染新缓存', async () => {
+  const store = useSyncManifestStore()
+  const id = 'pap000000000001'
+  const requests = []
+  const data = manifestFixture()
+  globalThis.fetch = async (url) => {
+    if (String(url).includes('/sync/manifest')) return Response.json({ ok: true, data })
+    return new Promise((resolve) => requests.push(resolve))
+  }
+  await store.sync(['15043'])
+  const old = Promise.all([fetchPaper(id), fetchPaper(id)])
+  assert.equal(requests.length, 1)
+  data.subjects[0].resources[0].papers[0].contentVersion = 'new'
+  data.subjects[0].manifestVersion = 'new'
+  await store.sync(['15043'])
+  const next = fetchPaper(id)
+  assert.equal(requests.length, 2)
+  requests[1](Response.json({ ok: true, data: paperFixture(id, '新版') }))
+  await next
+  requests[0](Response.json({ ok: true, data: paperFixture(id, '旧版') }))
+  await old
+  assert.equal((await fetchPaper(id)).sections[0].items[0].title, '新版')
+  assert.equal(requests.length, 2)
+})
+
+test('首页复用同一科目集合的成功清单，过期、科目变化、失败和重置后重新获取', async (t) => {
+  const store = useSyncManifestStore()
+  const clock = t.mock.method(Date, 'now', () => 1000)
+  globalThis.fetch = async (url) => {
+    calls.push(String(url))
+    if (calls.length === 3) return Response.json({}, { status: 400 })
+    return Response.json({ ok: true, data: manifestFixture() })
+  }
+  await store.syncHome(['15043'])
+  await store.syncHome([' 15043 ', '15043'])
+  assert.equal(calls.length, 1)
+  clock.mock.mockImplementation(() => 31000)
+  await store.syncHome(['15043'])
+  assert.equal(calls.length, 2)
+  await store.syncHome(['13811'])
+  assert.ok(store.error)
+  await store.syncHome(['13811'])
+  assert.equal(calls.length, 4)
+  store.reset()
+  await store.syncHome(['13811'])
+  assert.equal(calls.length, 5)
+})
+
+test('首页快照按科目与版本失效，旧引用和交卷结果不能跨会话复用', async () => {
+  const store = useSyncManifestStore()
+  const data = manifestFixture()
+  globalThis.fetch = async () => Response.json({ ok: true, data })
+  const code = '15043'
+  const first = store.homeSnapshot(code)
+  first.profile = { loadedAt: 1 }
+  first.resources = { loadedAt: 2 }
+  await store.sync([code])
+  assert.equal(store.homeSnapshot(code).profile.loadedAt, 1)
+  data.subjects[0].profileVersion = 'new'
+  await store.sync([code])
+  assert.equal(store.homeSnapshot(code).profile, undefined)
+  assert.equal(store.homeSnapshot(code).resources.loadedAt, 2)
+  data.subjects[0].manifestVersion = 'new'
+  await store.sync([code])
+  assert.equal(store.homeSnapshot(code).resources, undefined)
+  store.rememberSubmission({ paperId: 'p', id: 's' })
+  assert.equal(store.takeSubmission('other', 's'), null)
+  store.rememberSubmission({ paperId: 'p', id: 's' })
+  store.reset()
+  first.profile = { loadedAt: 3 }
+  assert.equal(store.takeSubmission('p', 's'), null)
+  assert.deepEqual(store.homeSnapshot(code), {})
+})
+
+test('评估仅刷新画像，补强卷更新同时淘汰列表，切换会话后忽略迟到写入', async () => {
+  const { evaluateSubject, deleteAiEnhancePaper } = await loadSource('api/subject-profile.ts')
+  const store = useSyncManifestStore()
+  const code = '15043'
+  globalThis.fetch = async () => Response.json({ ok: true, data: {} })
+  const seed = () => {
+    const entry = store.homeSnapshot(code)
+    entry.profile = { loadedAt: 1 }
+    entry.resources = { loadedAt: 2 }
+  }
+  seed()
+  await evaluateSubject(code)
+  assert.equal(store.homeSnapshot(code).profile, undefined)
+  assert.equal(store.homeSnapshot(code).resources.loadedAt, 2)
+  seed()
+  await deleteAiEnhancePaper(code, 'papfixture')
+  assert.deepEqual(store.homeSnapshot(code), {})
+  const pending = deleteAiEnhancePaper(code, 'papfixture')
+  store.reset()
+  seed()
+  await pending
+  assert.equal(store.homeSnapshot(code).profile.loadedAt, 1)
+  assert.equal(store.homeSnapshot(code).resources.loadedAt, 2)
+})

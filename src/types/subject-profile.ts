@@ -83,6 +83,7 @@ export type UserSubjectProfileLatestEvaluation = {
 }
 
 export type UserSubjectProfile = {
+  recentVolume?: { todayAnswered: number; weeklyAnswered: number }
   id: string
   subjectCode: string
   subjectName: string

@@ -360,3 +360,21 @@ test('交卷即时自动判分透传主观题得分与采分点明细，且可�
   assert.equal(model.result.value.subjectiveScore, 50)
   assert.equal(model.result.value.score, 100)
 })
+
+test('交卷后首次打开报告复用提交响应，主动重载仍请求最新报告', async () => {
+  const { submitPracticePaper } = await loadSource('api/practice.ts')
+  const { useSyncManifestStore } = await loadSource('stores/sync-manifest.ts')
+  const store = useSyncManifestStore()
+  const data = submission('recfirst')
+  store.homeSnapshot(data.subjectCode).profile = { loadedAt: 1 }
+  handler = (url, _token, method) =>
+    response(method === 'POST' || url.includes('/submissions/') ? data : paper(data.paperId))
+  await submitPracticePaper(data.paperId, { submissionId: data.id, userAnswers: {} })
+  assert.equal(store.homeSnapshot(data.subjectCode).profile, undefined)
+  const { model } = setup()
+  await flush()
+  assert.equal(model.result.value.submissionId, data.id)
+  assert.equal(calls.filter((call) => call.url.includes('/submissions/')).length, 0)
+  await model.loadResult()
+  assert.equal(calls.filter((call) => call.url.includes('/submissions/')).length, 1)
+})

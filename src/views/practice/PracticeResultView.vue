@@ -8,14 +8,21 @@ import {
   ListOrdered,
   TrendingUp,
 } from '@lucide/vue'
-import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onScopeDispose,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { evaluateSubject } from '@/api/subject-profile'
 import EmptyState from '@/components/common/EmptyState.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import PracticeResultQuestionDetail from '@/components/practice/PracticeResultQuestionDetail.vue'
-import SubjectEvaluationPopup from '@/components/subject-profile/SubjectEvaluationPopup.vue'
 import { usePracticeResult } from '@/composables/usePracticeResult'
 import { RESULT_STATUS_META, SUBJECTIVE_SELF_GRADE_OPTIONS } from '@/constants/practice'
 import { questionTypeLabels } from '@/generated/domain-values'
@@ -59,6 +66,10 @@ const navigationHeading = useTemplateRef('navigationHeading')
 const selfGradeRatings = ref<Record<string, SubjectiveSelfGradeRating>>({})
 const adjustingScore = ref(false)
 const evaluationPopupOpen = ref(false)
+const evaluationPopupMounted = ref(false)
+const SubjectEvaluationPopup = defineAsyncComponent(
+  () => import('@/components/subject-profile/SubjectEvaluationPopup.vue'),
+)
 const latestEvaluation = ref<UserSubjectEvaluation | null>(null)
 const evaluatingSubject = ref(false)
 const evaluationGuard = createSessionGuard(() => auth.session?.token)
@@ -211,6 +222,7 @@ async function evaluateAfterPractice() {
     const evaluation = await evaluateSubject(subjectCode, { triggerType: 'practice' })
     if (!isCurrent()) return
     latestEvaluation.value = evaluation
+    evaluationPopupMounted.value = true
     evaluationPopupOpen.value = true
   } catch {
     // 请求层已显示错误。
@@ -741,7 +753,7 @@ onScopeDispose(evaluationGuard.reset)
     </div>
 
     <SubjectEvaluationPopup
-      v-if="result?.subjectCode"
+      v-if="evaluationPopupMounted && result?.subjectCode"
       v-model="evaluationPopupOpen"
       :subject-code="result.subjectCode"
       :subject-name="result.subjectName"

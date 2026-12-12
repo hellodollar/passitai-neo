@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Bell, CircleAlert } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { fetchNotifications } from '@/api/notifications'
@@ -24,7 +24,6 @@ const loading = ref(false)
 const marking = ref(false)
 const error = ref('')
 const preferences = useNotificationSettingsStore()
-void preferences.load()
 
 const groups = computed(() =>
   ['今天', '昨天', '更早']
@@ -93,15 +92,16 @@ async function markAllRead() {
 
 watch(
   () => auth.session?.token,
-  () => {
+  (token) => {
     guard.reset()
     marking.value = false
-    void load()
+    if (token) {
+      void preferences.load()
+      void load()
+    }
   },
   { immediate: true },
 )
-
-onMounted(() => void notifications.refresh())
 
 onBeforeUnmount(guard.reset)
 </script>

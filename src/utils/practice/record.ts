@@ -7,6 +7,7 @@ import type {
   PracticeRecordContext,
   PracticeRecordIdentity,
   PracticeRecordProgress,
+  PracticeRecordSummary,
   Question,
 } from '@/types'
 
@@ -42,21 +43,23 @@ function isSubmissionId(value: unknown): value is string {
   return typeof value === 'string' && SUBMISSION_ID_PATTERN.test(value)
 }
 
+function isValidAnswer(questionId: string, raw: unknown): raw is PracticeRecordAnswer {
+  return (
+    isObject(raw) &&
+    raw.questionId === questionId &&
+    typeof raw.fingerprint === 'string' &&
+    typeof raw.text === 'string' &&
+    Array.isArray(raw.values) &&
+    raw.values.length <= 8 &&
+    raw.values.every((item) => typeof item === 'string' && item.length <= 32)
+  )
+}
+
 function parseAnswers(value: unknown): Record<string, PracticeRecordAnswer> {
   if (!isObject(value)) return {}
   return Object.fromEntries(
     Object.entries(value).flatMap(([questionId, raw]) => {
-      if (
-        !isObject(raw) ||
-        raw.questionId !== questionId ||
-        typeof raw.fingerprint !== 'string' ||
-        typeof raw.text !== 'string' ||
-        !Array.isArray(raw.values) ||
-        raw.values.length > 8 ||
-        !raw.values.every((item) => typeof item === 'string' && item.length <= 32)
-      ) {
-        return []
-      }
+      if (!isValidAnswer(questionId, raw)) return []
       return [
         [
           questionId,
@@ -133,7 +136,11 @@ function parsePendingSubmission(
   }
 }
 
-function parseRecord(value: unknown, identity: PracticeRecordIdentity): PracticeRecord | null {
+function isRecordHeader(
+  value: unknown,
+  identity: PracticeRecordIdentity,
+): value is Record<string, unknown> &
+  Pick<PracticeRecord, 'clearToken' | 'subjectCode' | 'startedAt' | 'answerRevision'> {
   if (
     !isObject(value) ||
     value.userId !== identity.userId ||
@@ -145,8 +152,13 @@ function parseRecord(value: unknown, identity: PracticeRecordIdentity): Practice
     !isStartedAt(value.startedAt) ||
     !isRevision(value.answerRevision)
   ) {
-    return null
+    return false
   }
+  return true
+}
+
+function parseRecord(value: unknown, identity: PracticeRecordIdentity): PracticeRecord | null {
+  if (!isRecordHeader(value, identity)) return null
   let lastSubmission: PracticeRecord['lastSubmission'] = null
   const last = value.lastSubmission
   if (
@@ -407,8 +419,8 @@ function storedUserKeys(userId: string) {
   )
 }
 
-/** 读取当前用户的有效本地记录。 */
-export function listPracticeRecords(userId: string): PracticeRecord[] {
+/** 列表只统计有效的已确认作答，不复制草稿、答案正文或待交卷内容。 */
+export function listPracticeRecords(userId: string): PracticeRecordSummary[] {
   try {
     return storedUserKeys(userId).flatMap((key) => {
       try {
@@ -425,9 +437,23 @@ export function listPracticeRecords(userId: string): PracticeRecord[] {
           paperId: raw.paperId,
           source: raw.source as PracticeRecord['source'],
         }
-        if (key !== recordKey(identity)) return []
-        const record = parseStoredRecord(JSON.stringify(raw), identity)
-        return record ? [record] : []
+        if (key !== recordKey(identity) || !isRecordHeader(raw, identity)) return []
+        if (!isPracticeRecordCurrent({ ...identity, clearToken: raw.clearToken })) return []
+        let answeredCount = 0
+        if (isObject(raw.answers)) {
+          for (const id of Object.keys(raw.answers)) {
+            if (isValidAnswer(id, raw.answers[id])) answeredCount++
+          }
+        }
+        return [
+          {
+            source: identity.source,
+            paperId: identity.paperId,
+            answeredCount,
+            savedAt:
+              typeof raw.savedAt === 'number' && Number.isFinite(raw.savedAt) ? raw.savedAt : 0,
+          },
+        ]
       } catch {
         return []
       }

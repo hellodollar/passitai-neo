@@ -23,9 +23,11 @@
 - **考试计划（`useExamPlanStore`）**：省份来自生成字典，专业按省份与学历读 `GET /api/options/majors`；计划提交 `{ provinceCode, majorCode, subjectCodes }`，仅笔试科目（`examType === 'written'`）可选，实践考核科目（`practical`）仅展示提示、不开放练习与评估。科目显隐与排序属于首页本地浏览记忆。
 - **四类练习资源映射（`PRACTICE_RESOURCE_META`）**：`baseline`（`Target` / `primary`）、`pastExams`（`History` / `info`）、`mockExams`（`Timer` / `accent`）、`aiEnhance`（`Sparkles` / `ai`），训练能力结构项使用 `paperStructure`（`Layers` / `secondary`）。
 - **首页 `SubjectProfileCard` 与 `SubjectEvaluationPopup`**：
-  - 主分舞台展示 `PassIt <分数> 分`（44px 品牌主色至 AI 渐变；未评估显示中性「未评估」+「去评估 ›」）；下方 4 列指标带统一顺序：`今日练习`、`7日练习`（按上海时区汇总交卷数）、`待纠错`（未清错题数）、`待提升`（`diagnosis.gaps.length`，未评估显 `—`）。
+  - 主分舞台展示 `PassIt <分数> 分`（44px 品牌主色至 AI 渐变；未评估显示中性「未评估」+「去评估 ›」）；下方 4 列指标带统一顺序：`今日练习`、`7日练习`（按上海自然日汇总交卷的实际作答题数，含今天）、`待纠错`（未清错题数）、`待提升`（`diagnosis.gaps.length`，未评估显 `—`）。
   - 评估详情直出「核心评分卡」「训练能力（五项掌握度标签）」「待提升（最多 5 条 `diagnosis.gaps` + 错题特征）」「下一步（直跳题集 / 错题本 / 携带 `enhanceType / pointKeys / questionTypes` 发起千人千练生成）」，历史评估收于顶栏「历史」入口。
   - `HomePracticeResources` 全部题集展示掌握度与已练轮次（缺记录时展示初始「薄弱 / 已练 0 轮」），`aiEnhance` 支持手动生成 5 类补强卷与二次确认删除。
+
+- 今日与近 7 日练习量优先读取画像中的 `recentVolume`。未提供时，无交卷或最后交卷早于窗口直接显示零，其余按交卷倒序读取历史，最多 5 页，每页 50 条。画像先展示，统计不完整时不把部分合计当作完整值，跨上海自然日不复用旧统计。
 
 ## 3. 作答闭环、交卷与练习报告
 
@@ -44,7 +46,9 @@
 | 本地作答 | `localStorage`: `passitai:practice-record:<userId>:<source>:<paperId>` | 按账号、来源（集合为 `collection:<groupBy>:<groupId>`）与清理代际隔离 |
 
 - 退出或清理会话清空当前账号本地作答、浏览记忆并由 `useAuthStore` 单点显式重置所有会话级业务 Store（含 `useSyncManifestStore` 同步清单与公开题集会话缓存，不动服务端收藏/错题/报告）。
-- 首页在考试计划就绪后经 `useSyncManifestStore` 调用 `GET /api/sync/manifest`（携带 `If-None-Match` 支持 `304`），按 `catalogVersion` / `profileVersion` / `manifestVersion` / `contentVersion` 精准刷新目录、画像、资源与题集缓存。
+- 首页在考试计划就绪后经 `useSyncManifestStore` 调用 `GET /api/sync/manifest`（携带 `If-None-Match` 支持 `304`），按 `catalogVersion` / `profileVersion` / `manifestVersion` / `contentVersion` 精准刷新目录、画像、资源与题集缓存。同一会话中，科目集合和取消信号相同的并发清单请求共享结果，新查询取消旧查询。题集详情按题集 ID 和内容版本合并并发读取，只有请求开始和结束时版本一致且已知的详情才进入会话缓存。
+- 首页路由与考试计划并行加载。相同笔试科目集合的成功清单、各科画像和资源列表在当前会话内复用 30 秒，过期快照先展示再刷新。交卷、自评、评估和错题变更使对应画像失效，补强卷增删使该科画像和资源同时失效。首页和我的只保留本地作答的来源、题集 ID、保存时间与有效已答数。
+- 交卷成功后，报告页可在 30 秒内按题集 ID 与交卷 ID 一次性复用当前会话的提交响应。直接访问、重载或未命中时读取服务端报告。
 - 首页/收藏/错题由 `useBrowseScroll` 在内容渲染后恢复滚动；Store 与页面/弹窗异步竞态统一经 `createSessionGuard`（支持纪元递增、会话令牌核对与 `AbortController` 自动取消）防御，离页或切账号立即中止并忽略迟到响应。
 
 ## 5. 视觉、字号、图标与圆角标尺（以首页为基准）

@@ -1,32 +1,31 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppToast from '@/components/common/AppToast.vue'
-import BottomTabBar from '@/components/common/BottomTabBar.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useNotificationSettingsStore } from '@/stores/notification-settings'
 import { useNotificationsStore } from '@/stores/notifications'
 
+const BottomTabBar = defineAsyncComponent(() => import('@/components/common/BottomTabBar.vue'))
 const route = useRoute()
 const auth = useAuthStore()
 const notifications = useNotificationsStore()
-const notificationSettings = useNotificationSettingsStore()
+
+const showShell = computed(() => route.meta.layout === 'tab' || route.meta.layout === 'page')
+const showTabs = computed(() => route.meta.layout === 'tab')
 
 watch(
-  () => auth.session?.token,
+  [() => auth.session?.token, showTabs],
   () => {
-    if (auth.isAuthenticated) {
+    if (auth.isAuthenticated && showTabs.value) {
       notifications.start()
-      void notificationSettings.load()
+    } else {
+      notifications.stop()
     }
   },
   { immediate: true },
 )
 onBeforeUnmount(notifications.stop)
-
-const showShell = computed(() => route.meta.layout === 'tab' || route.meta.layout === 'page')
-const showTabs = computed(() => route.meta.layout === 'tab')
 </script>
 
 <template>

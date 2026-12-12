@@ -10,13 +10,12 @@ import {
   Trash2,
   Zap,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 import { fetchPracticeResources } from '@/api/practice'
 import { deleteAiEnhancePaper, generateAiEnhancePaper } from '@/api/subject-profile'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import BasePopup from '@/components/common/BasePopup.vue'
-import { useLocalPracticeRecords } from '@/composables/useLocalPracticeRecords'
 import { PRACTICE_RESOURCE_META, TRAINING_MASTERY_BADGE_CLASSES } from '@/constants/practice'
 import type { DomainValue } from '@/generated/domain-values'
 import {
@@ -27,8 +26,10 @@ import {
   type PracticeResourceType,
 } from '@/generated/practice-resource-values'
 import { useAuthStore } from '@/stores/auth'
+import { useSyncManifestStore } from '@/stores/sync-manifest'
 import type {
   Paper,
+  PracticeRecordSummary,
   PracticeResource,
   UserSubjectProfile,
   UserSubjectProfilePaperProgress,
@@ -41,6 +42,7 @@ const props = withDefaults(
     subjectCode: string
     examType?: DomainValue<'examType'>
     refreshKey?: number
+    records: PracticeRecordSummary[]
     trainingProgress?: UserSubjectProfile['trainingProgress'] | null
   }>(),
   {
@@ -59,11 +61,9 @@ const emit = defineEmits<{
 }>()
 
 const auth = useAuthStore()
-const { records } = useLocalPracticeRecords()
+const syncManifestStore = useSyncManifestStore()
 const selectedType = defineModel<PracticeResourceType>('resourceType', { default: 'baseline' })
-const resources = ref<PracticeResource[]>([])
-const resourcesCache = new Map<string, PracticeResource[]>()
-let cachedToken: string | undefined
+const resources = shallowRef<PracticeResource[]>([])
 const loading = ref(false)
 const error = ref(false)
 const reloadTick = ref(0)
@@ -103,9 +103,9 @@ const paperProgressById = computed(() => {
 
 const answeredCountByPaperId = computed(() => {
   const map = new Map<string, number>()
-  for (const record of records.value) {
+  for (const record of props.records) {
     if (record.source !== 'practice') continue
-    map.set(record.paperId, Object.keys(record.answers).length)
+    map.set(record.paperId, record.answeredCount)
   }
   return map
 })
@@ -193,12 +193,8 @@ watch(
     () => props.refreshKey,
     reloadTick,
   ],
-  async ([code, examType, token], _, onCleanup) => {
+  async ([code, examType, token, refreshKey, reload], previous, onCleanup) => {
     error.value = false
-    if (token !== cachedToken) {
-      cachedToken = token
-      resourcesCache.clear()
-    }
     if (!token || !code || examType === 'practical') {
       resources.value = []
       loading.value = false
@@ -208,11 +204,24 @@ watch(
     }
     const controller = new AbortController()
     onCleanup(() => controller.abort())
-    const cached = resourcesCache.get(code)
-    if (cached) {
-      resources.value = cached
+    const snapshot = syncManifestStore.homeSnapshot(code)
+    const force = previous.length > 0 && (refreshKey !== previous[3] || reload !== previous[4])
+    const cached = snapshot.resources
+    if (force) delete snapshot.resources
+    if (cached && !force) {
+      resources.value = cached.resources
       loading.value = false
-      emit('resources-loaded', cached)
+      emit('resources-loaded', cached.resources)
+      if (Date.now() - cached.loadedAt < 30_000) {
+        if (
+          cached.resources.length &&
+          !cached.resources.some((item) => item.type === selectedType.value)
+        ) {
+          selectedType.value = cached.resources[0]!.type
+        }
+        emit('loaded')
+        return
+      }
     } else {
       resources.value = []
       loading.value = true
@@ -221,7 +230,7 @@ watch(
     try {
       const result = await fetchPracticeResources(code, controller.signal)
       if (controller.signal.aborted) return
-      resourcesCache.set(code, result)
+      snapshot.resources = { resources: result, loadedAt: Date.now() }
       resources.value = result
       if (result.length && !result.some((item) => item.type === selectedType.value)) {
         selectedType.value = result[0]!.type

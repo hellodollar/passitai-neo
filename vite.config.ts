@@ -26,6 +26,25 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [vue(), tailwindcss()],
+    // 全站使用 Composition API，移除 Vue 的 Options API 运行时代码。
+    define: { __VUE_OPTIONS_API__: false },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              // 只聚合跨页面复用的图标，登录页双图标保留自动分包，避免引入业务图标。
+              {
+                name: 'shared-icons',
+                test: /@lucide\/vue\/dist\/.*icons\/(?!mail\.|lock-keyhole\.)/,
+                minShareCount: 2,
+                includeDependenciesRecursively: false,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

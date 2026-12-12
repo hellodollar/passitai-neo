@@ -1,10 +1,5 @@
 import { PRACTICE_RECORD_CHANGE_EVENT, STORAGE_KEYS } from '@/constants/app'
-import type {
-  PracticeRecord,
-  PracticeRecordClearScope,
-  PracticeRecordContext,
-  PracticeRecordIdentity,
-} from '@/types'
+import type { PracticeRecord, PracticeRecordClearScope, PracticeRecordIdentity } from '@/types'
 
 export const RECORD_PREFIX = STORAGE_KEYS.practiceRecordPrefix
 const CLEAR_PREFIX = STORAGE_KEYS.practiceRecordClearPrefix
@@ -22,7 +17,7 @@ function clearKey(scope: PracticeRecordClearScope) {
 }
 
 /** 账号级与单题集级清理标记独立存储，避免跨标签相互覆盖。 */
-export function currentPracticeClearToken(context: PracticeRecordContext) {
+export function currentPracticeClearToken(context: PracticeRecordIdentity) {
   const storage = window.localStorage
   const tokens = [
     storage.getItem(clearKey({ kind: 'all', userId: context.userId })) ?? '',
@@ -31,7 +26,9 @@ export function currentPracticeClearToken(context: PracticeRecordContext) {
   return tokens.some(Boolean) ? JSON.stringify(tokens) : ''
 }
 
-export function isPracticeRecordCurrent(record: PracticeRecord) {
+export function isPracticeRecordCurrent(
+  record: PracticeRecordIdentity & Pick<PracticeRecord, 'clearToken'>,
+) {
   try {
     return record.clearToken === currentPracticeClearToken(record)
   } catch {

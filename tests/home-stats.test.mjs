@@ -78,3 +78,73 @@ test('fetchPracticeRecords 正确拼接科目、分页参数并透传 AbortSigna
     globalThis.fetch = previousFetch
   }
 })
+
+test('画像提供统计、没有交卷或末次交卷早于七日窗口时不读取历史', async () => {
+  const { loadRecentVolume } = await loadSource('api/practice.ts')
+  const previous = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls++
+    throw new Error('unexpected request')
+  }
+  const signal = new AbortController().signal
+  const profile = {
+    subjectCode: '15043',
+    practiceCount: 300,
+    sourcePracticeAt: new Date().toISOString(),
+  }
+  const recentVolume = { todayAnswered: 0, weeklyAnswered: 800 }
+  const empty = { todayAnswered: 0, weeklyAnswered: 0 }
+  try {
+    assert.deepEqual(await loadRecentVolume({ ...profile, recentVolume }, signal), recentVolume)
+    assert.deepEqual(
+      await loadRecentVolume({ ...profile, practiceCount: 0, sourcePracticeAt: null }, signal),
+      empty,
+    )
+    assert.deepEqual(
+      await loadRecentVolume({ ...profile, sourcePracticeAt: '2000-01-01T00:00:00Z' }, signal),
+      empty,
+    )
+    assert.equal(calls, 0)
+  } finally {
+    globalThis.fetch = previous
+  }
+})
+
+test('旧画像按页读到七日边界即停止，超过五页不展示截断合计，取消后停止翻页', async () => {
+  const { loadRecentVolume } = await loadSource('api/practice.ts')
+  const previous = globalThis.fetch
+  const controller = new AbortController()
+  const profile = {
+    subjectCode: '15043',
+    practiceCount: 300,
+    sourcePracticeAt: new Date().toISOString(),
+  }
+  let calls = 0
+  let boundary = true
+  globalThis.fetch = async () => {
+    calls++
+    const items = Array.from({ length: 50 }, () => ({
+      createdAt: profile.sourcePracticeAt,
+      answeredCount: 2,
+    }))
+    if (boundary && calls === 2) items[49].createdAt = '2000-01-01T00:00:00Z'
+    return Response.json({ ok: true, data: { items, total: 300 } })
+  }
+  try {
+    assert.deepEqual(await loadRecentVolume(profile, controller.signal), {
+      todayAnswered: 198,
+      weeklyAnswered: 198,
+    })
+    assert.equal(calls, 2)
+    calls = 0
+    boundary = false
+    assert.equal(await loadRecentVolume(profile, controller.signal), null)
+    assert.equal(calls, 5)
+    controller.abort()
+    assert.equal(await loadRecentVolume(profile, controller.signal), null)
+    assert.equal(calls, 5)
+  } finally {
+    globalThis.fetch = previous
+  }
+})

@@ -1,4 +1,6 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
+@source '../../';
+@source '../../../index.html';
 
 @custom-variant dark (&:where([data-theme='neo-dark'], [data-theme='neo-dark'] *));
 
@@ -12,6 +14,9 @@
 /* 只使用下方自定义的 neo / neo-dark 主题;主题切换由应用设置 data-theme 驱动 */
 @plugin "daisyui" {
   themes: false;
+  include:
+    rootcolor, svg, rootscrollgutter, properties, scrollbar, rootscrolllock, checkbox, loading,
+    modal, progress, skeleton, toggle;
 }
 
 /* 浅色主题（2026 清透鸢尾 · Modern Iris）：冷雾浅灰画布 + 纯白内容卡 + 低噪点清透鸢尾蓝紫 */
@@ -116,19 +121,6 @@
 
   svg {
     flex-shrink: 0;
-  }
-}
-
-@layer components {
-  .btn {
-    letter-spacing: 0;
-  }
-
-  .input,
-  .select,
-  .textarea,
-  .btn {
-    min-height: 2.5rem;
   }
 }
 

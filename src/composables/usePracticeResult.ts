@@ -1,7 +1,8 @@
-import { onScopeDispose, ref, watch } from 'vue'
+import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 import { fetchPaper, fetchPracticeSubmission, submitSubjectiveSelfGrade } from '@/api/practice'
 import { useAuthStore } from '@/stores/auth'
+import { useSyncManifestStore } from '@/stores/sync-manifest'
 import type { PaperDetail, PracticeSubmissionResult, SubjectiveSelfGradeRating } from '@/types'
 import { buildSubmissionResult } from '@/utils/practice/result'
 import { createSessionGuard } from '@/utils/session-guard'
@@ -15,7 +16,8 @@ type PracticeResultOptions = {
 /** 加载当前账号的交卷报告并支持主观题三档自评；切换报告、会话或离页后不接纳旧请求。 */
 export function usePracticeResult(options: PracticeResultOptions) {
   const auth = useAuthStore()
-  const result = ref<PracticeSubmissionResult | null>(null)
+  const syncStore = useSyncManifestStore()
+  const result = shallowRef<PracticeSubmissionResult | null>(null)
   const loading = ref(false)
   const loadError = ref(false)
   const submittingSelfGrade = ref(false)
@@ -57,7 +59,8 @@ export function usePracticeResult(options: PracticeResultOptions) {
     try {
       const [paper, submission] = await Promise.all([
         fetchPaper(paperId),
-        fetchPracticeSubmission(paperId, submissionId),
+        syncStore.takeSubmission(paperId, submissionId) ??
+          fetchPracticeSubmission(paperId, submissionId, request.signal),
       ])
       if (!isCurrent()) return
       loadedPaper = paper

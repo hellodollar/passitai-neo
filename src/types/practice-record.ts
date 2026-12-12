@@ -50,6 +50,10 @@ export type PracticeRecord = PracticeRecordContext & {
   savedAt: number
 }
 
+export type PracticeRecordSummary = Pick<PracticeRecord, 'source' | 'paperId' | 'savedAt'> & {
+  answeredCount: number
+}
+
 export type PracticeRecordClearScope =
   | { kind: 'paper'; identity: PracticeRecordIdentity }
   | { kind: 'all'; userId: string }

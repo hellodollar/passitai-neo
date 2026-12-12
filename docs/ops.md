@@ -20,6 +20,7 @@ VITE_API_BASE_URL=https://api.passitai.com/api pnpm build
 pnpm deploy                                             # 仅上传 dist/（Workers Static Assets + SPA 回退）
 ```
 
+- Vue 仅启用 Composition API，新增组件使用 `<script setup>`。路由按需加载，跨页共用图标合并分包。仅 `/assets/*` 下带内容哈希的文件使用一年不可变缓存，固定名称资源放在该目录外。
 - 线上由 Cloudflare Workers Builds 触发：构建命令 `pnpm run build`、部署命令 `npx wrangler deploy`（开启构建缓存，`pnpm-workspace.yaml` 固定 `preferOffline`）。
 - 格式化排除规则维护在 `.oxfmtrc.json`（排除 `src/generated/**`、`docs/contracts/client.md`、`pnpm-lock.yaml`）。
 - 回滚在 Cloudflare 选择上一可用版本重新部署（前端回滚不回退后端与本地作答）；切忌让用户执行 `localStorage.clear()` 排查版本缓存。

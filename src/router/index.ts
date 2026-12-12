@@ -2,6 +2,7 @@ import { createRouter, type RouterHistory } from 'vue-router'
 
 import { AUTH_INVALIDATED_EVENT } from '@/constants/app'
 import { useAuthStore } from '@/stores/auth'
+import { useExamPlanStore } from '@/stores/exam-plan'
 import { showErrorToast } from '@/utils/toast'
 
 declare module 'vue-router' {
@@ -26,6 +27,10 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/',
         name: 'home',
+        beforeEnter: () => {
+          // 与首页异步模块并行加载，计划失败由首页提供重试。
+          void useExamPlanStore().load()
+        },
         component: () => import('@/views/home/HomeView.vue'),
         meta: { auth: 'required', layout: 'tab', scroll: 'managed' },
       },
@@ -117,6 +122,13 @@ export function createAppRouter(history: RouterHistory) {
     }
     if (to.meta.auth === 'guest' && auth.isAuthenticated) {
       return { name: 'home' }
+    }
+  })
+
+  // 预加载考试计划时，401 可能先于首页异步模块返回。
+  router.beforeResolve((to) => {
+    if (to.name === 'home' && !useAuthStore().isAuthenticated) {
+      return { name: 'login', query: { redirect: to.fullPath } }
     }
   })
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Bell, ChevronRight } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useNotificationSettingsStore } from '@/stores/notification-settings'
@@ -10,6 +10,13 @@ const router = useRouter(),
   notifications = useNotificationsStore()
 const preferences = useNotificationSettingsStore()
 const latest = computed(() => notifications.summary?.latestUnread)
+watch(
+  latest,
+  (item) => {
+    if (item) void preferences.load()
+  },
+  { immediate: true },
+)
 </script>
 <template>
   <button
